@@ -1,0 +1,93 @@
+{
+  "manifestVersion": 1,
+  "id": "codethreat-security-scanner",
+  "name": "CodeThreat Security Scanner",
+  "version": "1.0.0",
+  "publisher": "CodeThreat",
+  "description": "Static application security testing and dependency analysis for Azure DevOps pipelines with CodeThreat",
+  "public": true,
+  "categories": ["Azure Pipelines"],
+  "tags": [
+    "security",
+    "sast",
+    "sca",
+    "vulnerability",
+    "scanning"
+  ],
+  "targets": [
+    {
+      "id": "Microsoft.VisualStudio.Services"
+    }
+  ],
+  "files": [
+    {
+      "path": "dist",
+      "addressable": true
+    }
+  ],
+  "content": {
+    "details": {
+      "path": "overview.md"
+    }
+  },
+  "contributions": [
+    {
+      "id": "codethreat-security-service-endpoint",
+      "type": "ms.vss-endpoint.service-endpoint-type",
+      "targets": ["ms.vss-endpoint.endpoint-types"],
+      "properties": {
+        "name": "codethreat-security-platform",
+        "displayName": "CodeThreat Security Platform",
+        "description": "Service connection for CodeThreat security scanning platform",
+        "url": {
+          "displayName": "Server URL",
+          "helpText": "CodeThreat server URL (e.g., https://app.codethreat.com)",
+          "value": "https://app.codethreat.com",
+          "isVisible": true
+        },
+        "authenticationSchemes": [
+          {
+            "type": "ms.vss-endpoint.endpoint-auth-scheme-token",
+            "displayName": "API Key",
+            "inputDescriptors": [
+              {
+                "id": "apitoken",
+                "name": "API Key",
+                "description": "Enter your CodeThreat API key",
+                "inputMode": "passwordbox",
+                "isConfidential": true,
+                "validation": {
+                  "isRequired": true,
+                  "dataType": "string",
+                  "maxLength": 300
+                }
+              }
+            ]
+          }
+        ],
+        "helpMarkDown": "Create a service connection to securely store your CodeThreat API credentials."
+      }
+    },
+    {
+      "id": "codethreat-security-scan-task",
+      "type": "ms.vss-distributed-task.task",
+      "targets": ["ms.vss-distributed-task.tasks"],
+      "properties": {
+        "name": "dist/CodeThreatSecurityScan"
+      }
+    },
+    {
+      "id": "codethreat-results-tab",
+      "type": "ms.vss-build-web.build-results-tab",
+      "targets": ["ms.vss-build-web.build-results-view"],
+      "properties": {
+        "name": "CodeThreat Results",
+        "uri": "dist/results-tab.html"
+      }
+    }
+  ],
+  "repository": {
+    "type": "git",
+    "uri": "https://github.com/CodeThreat/codethreat-appsec-azure-extension"
+  }
+}

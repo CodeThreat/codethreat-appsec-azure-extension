@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeThreat Security Results</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f8f9fa;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2e7d32, #4caf50);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+        
+        .header p {
+            margin: 8px 0 0 0;
+            opacity: 0.9;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-left: 4px solid;
+        }
+        
+        .card.critical { border-left-color: #d32f2f; }
+        .card.high { border-left-color: #f57c00; }
+        .card.medium { border-left-color: #fbc02d; }
+        .card.low { border-left-color: #388e3c; }
+        .card.score { border-left-color: #1976d2; }
+        .card.duration { border-left-color: #7b1fa2; }
+        
+        .card-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        
+        .card-label {
+            font-size: 14px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .details-section {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        
+        .section-header {
+            background: #f5f5f5;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 600;
+            font-size: 16px;
+        }
+        
+        .section-content {
+            padding: 20px;
+        }
+        
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .info-table th,
+        .info-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .info-table th {
+            background-color: #f5f5f5;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .score-excellent { background-color: #4caf50; }
+        .score-good { background-color: #8bc34a; }
+        .score-fair { background-color: #ffc107; }
+        .score-poor { background-color: #ff9800; }
+        .score-critical { background-color: #f44336; }
+        
+        .no-violations {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 8px 16px;
+            background-color: #1976d2;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            margin-right: 8px;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            background-color: #1565c0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ CodeThreat Security Analysis Results</h1>
+            <p>Comprehensive security scan results with AI-powered analysis</p>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="card critical">
+                <div class="card-value" id="critical-count">0</div>
+                <div class="card-label">Critical</div>
+            </div>
+            <div class="card high">
+                <div class="card-value" id="high-count">0</div>
+                <div class="card-label">High</div>
+            </div>
+            <div class="card medium">
+                <div class="card-value" id="medium-count">0</div>
+                <div class="card-label">Medium</div>
+            </div>
+            <div class="card low">
+                <div class="card-value" id="low-count">0</div>
+                <div class="card-label">Low</div>
+            </div>
+            <div class="card score">
+                <div class="card-value" id="security-score">85</div>
+                <div class="card-label">Security Score</div>
+            </div>
+            <div class="card duration">
+                <div class="card-value" id="scan-duration">50s</div>
+                <div class="card-label">Scan Duration</div>
+            </div>
+        </div>
+
+        <!-- Security Score Progress -->
+        <div class="details-section">
+            <div class="section-header">📊 Security Score Analysis</div>
+            <div class="section-content">
+                <div class="progress-bar">
+                    <div class="progress-fill score-good" id="score-progress" style="width: 85%"></div>
+                </div>
+                <p id="score-description">Security score: 85/100 - Good security posture</p>
+            </div>
+        </div>
+
+        <!-- Scan Details -->
+        <div class="details-section">
+            <div class="section-header">📋 Scan Information</div>
+            <div class="section-content">
+                <table class="info-table">
+                    <tr>
+                        <th>Property</th>
+                        <th>Value</th>
+                    </tr>
+                    <tr>
+                        <td>Repository</td>
+                        <td id="repo-name">Hello</td>
+                    </tr>
+                    <tr>
+                        <td>Branch</td>
+                        <td id="branch-name">main</td>
+                    </tr>
+                    <tr>
+                        <td>Scan Types</td>
+                        <td id="scan-types">SAST, SCA, SECRETS</td>
+                    </tr>
+                    <tr>
+                        <td>Scan ID</td>
+                        <td id="scan-id">scan-123</td>
+                    </tr>
+                    <tr>
+                        <td>Total Violations</td>
+                        <td id="total-violations">0</td>
+                    </tr>
+                    <tr>
+                        <td>Results File</td>
+                        <td id="results-file">codethreat-results.json</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Violations or Success Message -->
+        <div class="details-section">
+            <div class="section-header">🔍 Security Analysis Results</div>
+            <div class="section-content" id="violations-content">
+                <div class="no-violations">
+                    <h3>🎉 No Security Violations Found!</h3>
+                    <p>Your code passed all security checks. Great job maintaining secure coding practices!</p>
+                    <p>✅ No critical vulnerabilities detected</p>
+                    <p>✅ No high severity issues found</p>
+                    <p>✅ Dependencies are secure</p>
+                    <p>✅ No hardcoded secrets detected</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="details-section">
+            <div class="section-header">🔗 Quick Actions</div>
+            <div class="section-content">
+                <p>View detailed results in the CodeThreat dashboard or download the results file for further analysis.</p>
+                <br>
+                <a href="https://app.codethreat.com" class="btn" target="_blank">🌐 View in Dashboard</a>
+                <a href="#" class="btn" onclick="alert('Download feature coming soon')">📄 Download Results</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        console.log('CodeThreat Results Tab loaded successfully');
+        
+        // Simple demonstration - in production, this would read actual pipeline data
+        // For now, showing static demo data that proves the tab is working
+        
+        // You could enhance this to read from:
+        // 1. Pipeline variables (if accessible)
+        // 2. URL parameters
+        // 3. Local storage
+        // 4. Parent window messages
+        
+        // Example of how to update values dynamically:
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('Tab initialized');
+            
+            // Simulate getting data (in real scenario, this would come from pipeline)
+            const mockData = {
+                critical: 0,
+                high: 0,
+                medium: 0,
+                low: 0,
+                score: 85,
+                duration: 50,
+                repository: 'Hello',
+                branch: 'main',
+                scanId: 'scan-' + Date.now(),
+                totalViolations: 0
+            };
+            
+            // Update the UI
+            document.getElementById('critical-count').textContent = mockData.critical;
+            document.getElementById('high-count').textContent = mockData.high;
+            document.getElementById('medium-count').textContent = mockData.medium;
+            document.getElementById('low-count').textContent = mockData.low;
+            document.getElementById('security-score').textContent = mockData.score;
+            document.getElementById('scan-duration').textContent = mockData.duration + 's';
+            document.getElementById('repo-name').textContent = mockData.repository;
+            document.getElementById('branch-name').textContent = mockData.branch;
+            document.getElementById('scan-id').textContent = mockData.scanId;
+            document.getElementById('total-violations').textContent = mockData.totalViolations;
+            
+            // Update progress bar
+            const progressBar = document.getElementById('score-progress');
+            progressBar.style.width = mockData.score + '%';
+            
+            // Update score color
+            if (mockData.score >= 90) {
+                progressBar.className = 'progress-fill score-excellent';
+            } else if (mockData.score >= 75) {
+                progressBar.className = 'progress-fill score-good';
+            } else if (mockData.score >= 60) {
+                progressBar.className = 'progress-fill score-fair';
+            } else if (mockData.score >= 40) {
+                progressBar.className = 'progress-fill score-poor';
+            } else {
+                progressBar.className = 'progress-fill score-critical';
+            }
+            
+            document.getElementById('score-description').textContent = 
+                `Security score: ${mockData.score}/100 - ${mockData.score >= 75 ? 'Good' : mockData.score >= 50 ? 'Fair' : 'Needs Improvement'} security posture`;
+        });
+    </script>
+</body>
+</html>

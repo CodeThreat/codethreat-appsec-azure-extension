@@ -1,0 +1,61 @@
+# Example: Basic CodeThreat Security Scan for Azure DevOps
+# Add this to your azure-pipelines.yml
+
+trigger:
+  - main
+  - develop
+
+pool:
+  vmImage: 'ubuntu-latest'  # Use ubuntu-latest, windows-latest, or macOS-latest
+
+variables:
+  - group: 'CodeThreat-Variables'  # Contains CODETHREAT_API_KEY and CODETHREAT_SERVER_URL
+
+stages:
+  - stage: SecurityScan
+    displayName: 'Security Analysis'
+    jobs:
+      - job: CodeThreatScan
+        displayName: 'CodeThreat Security Scan'
+        steps:
+          - checkout: self
+          
+          - task: CodeThreatSecurityScan@1
+            displayName: 'Run Security Scan'
+            inputs:
+              # Required
+              apiKey: '$(CODETHREAT_API_KEY)'
+              serverUrl: '$(CODETHREAT_SERVER_URL)'
+              
+              # Configuration
+              scanTypes: 'sast,sca,secrets'
+              waitForCompletion: true
+              timeout: 30
+              
+              # Build Protection
+              failOnCritical: true
+              failOnHigh: false
+              
+              # Output
+              outputFormat: 'junit'
+              outputFile: 'codethreat-results.xml'
+          
+          - task: PublishTestResults@2
+            displayName: 'Publish Security Results'
+            condition: always()
+            inputs:
+              testResultsFormat: 'JUnit'
+              testResultsFiles: 'codethreat-results.xml'
+              testRunTitle: 'CodeThreat Security Analysis'
+              failTaskOnFailedTests: false
+
+  - stage: Build
+    displayName: 'Build Application'
+    dependsOn: SecurityScan
+    condition: succeeded()
+    jobs:
+      - job: Build
+        displayName: 'Build'
+        steps:
+          - script: echo "Building secure application..."
+            displayName: 'Build Application'

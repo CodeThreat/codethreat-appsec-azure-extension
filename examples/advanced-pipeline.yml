@@ -1,0 +1,163 @@
+# Example: Advanced CodeThreat Security Scan with Multiple Environments
+# Comprehensive Azure DevOps pipeline with security scanning
+
+trigger:
+  branches:
+    include:
+      - main
+      - develop
+      - feature/*
+
+pr:
+  branches:
+    include:
+      - main
+      - develop
+
+variables:
+  - group: 'CodeThreat-Variables'
+  - name: 'BuildConfiguration'
+    value: 'Release'
+
+stages:
+  - stage: SecurityAnalysis
+    displayName: 'Security Analysis'
+    jobs:
+      - job: CodeThreatScan
+        displayName: 'Comprehensive Security Scan'
+        pool:
+          vmImage: 'ubuntu-latest'  # Recommended: ubuntu-latest, windows-latest, macOS-latest
+        steps:
+          - checkout: self
+            fetchDepth: 0  # Full history for better analysis
+          
+          - task: CodeThreatSecurityScan@1
+            name: SecurityScan
+            displayName: 'CodeThreat Security Scan'
+            inputs:
+              # Authentication
+              apiKey: '$(CODETHREAT_API_KEY)'
+              serverUrl: '$(CODETHREAT_SERVER_URL)'
+              organizationId: '$(CODETHREAT_ORG_ID)'
+              
+              # Repository Configuration
+              repositoryUrl: '$(Build.Repository.Uri)'
+              branch: '$(Build.SourceBranchName)'
+              
+              # Scan Configuration
+              scanTypes: 'sast,sca,secrets,iac'
+              waitForCompletion: true
+              timeout: 45
+              pollInterval: 10
+              
+              # Build Protection
+              failOnCritical: true
+              failOnHigh: true
+              maxViolations: 5
+              
+              # Output Configuration
+              outputFormat: 'sarif'
+              outputFile: 'codethreat-security.sarif'
+              
+              # Advanced Options
+              verbose: true
+          
+          - script: |
+              echo "Scan Results Summary:"
+              echo "- Scan ID: $(CodeThreat.ScanId)"
+              echo "- Repository ID: $(CodeThreat.RepositoryId)"
+              echo "- Total Violations: $(CodeThreat.ViolationCount)"
+              echo "- Critical: $(CodeThreat.CriticalCount)"
+              echo "- High: $(CodeThreat.HighCount)"
+              echo "- Security Score: $(CodeThreat.SecurityScore)/100"
+              echo "- View Results: $(CodeThreat.ScanUrl)"
+            displayName: 'Display Scan Summary'
+            condition: always()
+          
+          - task: PublishTestResults@2
+            displayName: 'Publish Security Test Results'
+            condition: always()
+            inputs:
+              testResultsFormat: 'VSTest'
+              testResultsFiles: 'codethreat-security.sarif'
+              testRunTitle: 'CodeThreat Security Analysis'
+              failTaskOnFailedTests: false
+          
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publish Security Report'
+            condition: always()
+            inputs:
+              pathToPublish: 'codethreat-security.sarif'
+              artifactName: 'SecurityReport'
+              artifactType: 'Container'
+
+  - stage: QualityGate
+    displayName: 'Quality Gate'
+    dependsOn: SecurityAnalysis
+    condition: succeeded()
+    jobs:
+      - job: QualityChecks
+        displayName: 'Quality Checks'
+        steps:
+          - script: |
+              CRITICAL_COUNT=$(CodeThreat.CriticalCount)
+              HIGH_COUNT=$(CodeThreat.HighCount)
+              SECURITY_SCORE=$(CodeThreat.SecurityScore)
+              
+              echo "Quality Gate Evaluation:"
+              echo "- Critical Vulnerabilities: $CRITICAL_COUNT"
+              echo "- High Vulnerabilities: $HIGH_COUNT"
+              echo "- Security Score: $SECURITY_SCORE/100"
+              
+              # Custom quality gates
+              if [ "$SECURITY_SCORE" -lt "80" ]; then
+                echo "##vso[task.logissue type=warning]Security score below threshold (80)"
+              fi
+              
+              if [ "$HIGH_COUNT" -gt "10" ]; then
+                echo "##vso[task.logissue type=warning]High vulnerability count exceeds threshold (10)"
+              fi
+            displayName: 'Evaluate Quality Gates'
+
+  - stage: Build
+    displayName: 'Build Application'
+    dependsOn: 
+      - SecurityAnalysis
+      - QualityGate
+    condition: succeeded()
+    jobs:
+      - job: Build
+        displayName: 'Build'
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '18.x'
+            displayName: 'Install Node.js'
+          
+          - script: |
+              npm ci
+              npm run build
+              npm run test
+            displayName: 'Build and Test'
+          
+          - task: PublishBuildArtifacts@1
+            inputs:
+              pathToPublish: 'dist'
+              artifactName: 'BuildOutput'
+
+  - stage: Deploy
+    displayName: 'Deploy Application'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: Deploy
+        displayName: 'Deploy to Production'
+        environment: 'production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - script: |
+                    echo "Deploying application with security score: $(CodeThreat.SecurityScore)/100"
+                    echo "Security report available in artifacts"
+                  displayName: 'Deploy Application'

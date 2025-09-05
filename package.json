@@ -1,0 +1,44 @@
+{
+  "name": "codethreat-azure-extension",
+  "version": "1.0.0",
+  "description": "CodeThreat Security Scan extension for Azure DevOps",
+  "main": "dist/CodeThreatSecurityScan/index.js",
+  "scripts": {
+    "build": "npm run build-standalone && npm run copy-files",
+    "build-standalone": "tsc src/CodeThreatSecurityScan/universal-standalone.ts --outDir dist/CodeThreatSecurityScan --target ES2020 --module commonjs --esModuleInterop --skipLibCheck",
+    "copy-files": "cp -r src/CodeThreatSecurityScan/task.json dist/CodeThreatSecurityScan/ && cp src/results-tab.html dist/results-tab.html && mv dist/CodeThreatSecurityScan/universal-standalone.js dist/CodeThreatSecurityScan/index.js",
+    "package": "npm run build && tfx extension create --manifest-globs vss-extension.json",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist && rm -rf *.vsix",
+    "test": "jest",
+    "lint": "eslint src/**/*.ts"
+  },
+  "keywords": [
+    "azure-devops",
+    "extension",
+    "security",
+    "sast",
+    "sca",
+    "secrets",
+    "ci/cd"
+  ],
+  "author": "CodeThreat",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {
+    "@types/jest": "^29.0.0",
+    "@types/node": "^18.0.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.0.0",
+    "jest": "^29.0.0",
+    "tfx-cli": "^0.15.0",
+    "ts-jest": "^29.4.1",
+    "typescript": "^5.0.0",
+    "webpack": "^5.0.0",
+    "webpack-cli": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

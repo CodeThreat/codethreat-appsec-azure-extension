@@ -1,0 +1,239 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Microsoft/azure-pipelines-task-lib/master/tasks.schema.json",
+  "id": "8d6c8b7a-3b2f-4c9e-8f1a-2b3c4d5e6f70",
+  "name": "CodeThreatSecurityScan",
+  "friendlyName": "CodeThreat Security Scan",
+  "description": "Run comprehensive security scanning with CodeThreat CLI including SAST, SCA, secrets detection, and AI-powered analysis",
+  "helpMarkDown": "[Learn more about CodeThreat](https://docs.codethreat.com/azure-devops)",
+  "category": "Test",
+  "author": "CodeThreat",
+  "version": {
+    "Major": 1,
+    "Minor": 0,
+    "Patch": 0
+  },
+  "instanceNameFormat": "CodeThreat Security Scan",
+  "groups": [
+    {
+      "name": "authentication",
+      "displayName": "Authentication",
+      "isExpanded": true
+    },
+    {
+      "name": "scanConfig",
+      "displayName": "Scan Configuration",
+      "isExpanded": true
+    },
+    {
+      "name": "outputConfig",
+      "displayName": "Output Configuration",
+      "isExpanded": false
+    },
+    {
+      "name": "advanced",
+      "displayName": "Advanced Options",
+      "isExpanded": false
+    }
+  ],
+  "inputs": [
+    {
+      "name": "connectedServiceName",
+      "type": "connectedService:codethreat-security-platform",
+      "label": "CodeThreat Service Connection",
+      "defaultValue": "",
+      "required": false,
+      "groupName": "authentication",
+      "helpMarkDown": "Select a CodeThreat service connection. If not specified, use manual API key and server URL inputs below."
+    },
+    {
+      "name": "apiKey",
+      "type": "string",
+      "label": "API Key (if not using service connection)",
+      "defaultValue": "",
+      "required": false,
+      "groupName": "authentication",
+      "helpMarkDown": "CodeThreat API key. Only required if not using a service connection.",
+      "properties": {
+        "isSecret": true
+      },
+      "visibleRule": "connectedServiceName = \"\""
+    },
+    {
+      "name": "serverUrl",
+      "type": "string", 
+      "label": "Server URL (if not using service connection)",
+      "defaultValue": "https://app.codethreat.com",
+      "required": false,
+      "groupName": "authentication",
+      "helpMarkDown": "CodeThreat server URL. Only required if not using a service connection.",
+      "visibleRule": "connectedServiceName = \"\""
+    },
+    {
+      "name": "organizationName",
+      "type": "string",
+      "label": "Organization Name",
+      "defaultValue": "",
+      "required": false,
+      "groupName": "authentication",
+      "helpMarkDown": "CodeThreat organization name (auto-detected if not specified)"
+    },
+    {
+      "name": "repositoryUrl",
+      "type": "string",
+      "label": "Repository URL",
+      "defaultValue": "$(Build.Repository.Uri)",
+      "required": false,
+      "groupName": "scanConfig",
+      "helpMarkDown": "Repository URL to scan (auto-detected from build context)"
+    },
+    {
+      "name": "branch",
+      "type": "string",
+      "label": "Branch",
+      "defaultValue": "$(Build.SourceBranchName)",
+      "required": false,
+      "groupName": "scanConfig",
+      "helpMarkDown": "Branch to scan (auto-detected from build context)"
+    },
+    {
+      "name": "scanTypes",
+      "type": "pickList",
+      "label": "Scan Types",
+      "defaultValue": "sast,sca,secrets",
+      "required": false,
+      "groupName": "scanConfig",
+      "options": {
+        "sast": "SAST (Static Application Security Testing)",
+        "sca": "SCA (Software Composition Analysis)", 
+        "secrets": "Secrets Detection",
+        "iac": "Infrastructure as Code",
+        "sast,sca": "SAST + SCA",
+        "sast,sca,secrets": "SAST + SCA + Secrets",
+        "sast,sca,secrets,iac": "All Scan Types"
+      },
+      "helpMarkDown": "Types of security scans to perform"
+    },
+    {
+      "name": "waitForCompletion",
+      "type": "boolean",
+      "label": "Wait for Completion",
+      "defaultValue": "true",
+      "required": false,
+      "groupName": "scanConfig",
+      "helpMarkDown": "Wait for scan completion before proceeding to next task"
+    },
+    {
+      "name": "timeout",
+      "type": "string",
+      "label": "Timeout (minutes)",
+      "defaultValue": "30",
+      "required": false,
+      "groupName": "scanConfig",
+      "helpMarkDown": "Maximum time to wait for scan completion (1-120 minutes)"
+    },
+    {
+      "name": "pollInterval",
+      "type": "string",
+      "label": "Poll Interval (seconds)",
+      "defaultValue": "10",
+      "required": false,
+      "groupName": "scanConfig",
+      "helpMarkDown": "Polling interval for scan status (5-60 seconds)"
+    },
+    {
+      "name": "outputFormat",
+      "type": "pickList",
+      "label": "Output Format",
+      "defaultValue": "json",
+      "required": false,
+      "groupName": "outputConfig",
+      "options": {
+        "json": "JSON",
+        "sarif": "SARIF",
+        "junit": "JUnit XML",
+        "csv": "CSV",
+        "xml": "XML"
+      },
+      "helpMarkDown": "Format for exported scan results"
+    },
+    {
+      "name": "outputFile",
+      "type": "string",
+      "label": "Output File",
+      "defaultValue": "codethreat-results.json",
+      "required": false,
+      "groupName": "outputConfig",
+      "helpMarkDown": "Output file path for scan results"
+    },
+    {
+      "name": "failOnCritical",
+      "type": "boolean",
+      "label": "Fail on Critical Vulnerabilities",
+      "defaultValue": "true",
+      "required": false,
+      "groupName": "outputConfig",
+      "helpMarkDown": "Fail the build if critical vulnerabilities are found"
+    },
+    {
+      "name": "failOnHigh",
+      "type": "boolean",
+      "label": "Fail on High Severity Vulnerabilities",
+      "defaultValue": "false",
+      "required": false,
+      "groupName": "outputConfig",
+      "helpMarkDown": "Fail the build if high severity vulnerabilities are found"
+    },
+    {
+      "name": "maxViolations",
+      "type": "string",
+      "label": "Maximum Violations",
+      "defaultValue": "0",
+      "required": false,
+      "groupName": "outputConfig",
+      "helpMarkDown": "Maximum number of violations before failing (0 = no limit)"
+    },
+    {
+      "name": "skipImport",
+      "type": "boolean",
+      "label": "Skip Repository Import",
+      "defaultValue": "false",
+      "required": false,
+      "groupName": "advanced",
+      "helpMarkDown": "Skip repository import if already imported"
+    },
+    {
+      "name": "cliVersion",
+      "type": "string",
+      "label": "CLI Version",
+      "defaultValue": "latest",
+      "required": false,
+      "groupName": "advanced",
+      "helpMarkDown": "CodeThreat CLI version to use"
+    },
+    {
+      "name": "verbose",
+      "type": "boolean",
+      "label": "Verbose Output",
+      "defaultValue": "false",
+      "required": false,
+      "groupName": "advanced",
+      "helpMarkDown": "Enable verbose logging for debugging"
+    }
+  ],
+  "execution": {
+    "Node20_1": {
+      "target": "index.js"
+    }
+  },
+  "messages": {
+    "NoApiKey": "API key is required. Please provide a valid CodeThreat API key.",
+    "InvalidServerUrl": "Invalid server URL. Please provide a valid CodeThreat server URL.",
+    "ScanFailed": "Security scan failed. Check the logs for more details.",
+    "AuthenticationFailed": "Authentication failed. Please check your API key and server URL.",
+    "RepositoryImportFailed": "Repository import failed. Please check repository URL and permissions.",
+    "TimeoutExceeded": "Scan timeout exceeded. Consider increasing the timeout value.",
+    "CriticalVulnerabilities": "Build failed due to critical vulnerabilities found.",
+    "HighVulnerabilities": "Build failed due to high severity vulnerabilities found.",
+    "MaxViolationsExceeded": "Build failed due to maximum violations exceeded."
+  }
+}

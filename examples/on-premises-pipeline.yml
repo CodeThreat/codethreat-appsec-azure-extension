@@ -1,0 +1,162 @@
+# Example: On-Premises CodeThreat Security Scan
+# For air-gapped and corporate environments
+
+trigger:
+  - main
+  - develop
+
+pool:
+  # Use self-hosted agent pool for on-premises
+  name: 'Corporate-Agents'
+  demands:
+    - npm
+    - node.js
+
+variables:
+  # Use variable groups for secure credential management
+  - group: 'CodeThreat-OnPremises'
+  # Variables: CODETHREAT_API_KEY, CODETHREAT_SERVER_URL, CODETHREAT_ORG_ID
+
+stages:
+  - stage: Security
+    displayName: 'Security Analysis'
+    jobs:
+      - job: OnPremisesScan
+        displayName: 'On-Premises Security Scan'
+        steps:
+          - checkout: self
+          
+          # Option 1: Pre-install CLI (recommended for on-premises)
+          - script: |
+              # Check if CLI is already installed
+              if ! command -v codethreat &> /dev/null; then
+                echo "Installing CodeThreat CLI..."
+                npm install -g @codethreat/appsec-cli@1.0.3
+              else
+                echo "CodeThreat CLI already installed"
+                codethreat --version
+              fi
+            displayName: 'Ensure CLI Installation'
+          
+          # Option 2: Use binary (for air-gapped environments)
+          # - script: |
+          #     # Use pre-installed binary
+          #     if [ -f "/opt/codethreat/codethreat" ]; then
+          #       ln -sf /opt/codethreat/codethreat /usr/local/bin/codethreat
+          #     else
+          #       echo "CodeThreat binary not found in /opt/codethreat/"
+          #       exit 1
+          #     fi
+          #   displayName: 'Setup CLI Binary'
+          
+          - task: CodeThreatSecurityScan@1
+            name: SecurityAnalysis
+            displayName: 'CodeThreat Security Scan'
+            inputs:
+              # Authentication (from variable group)
+              apiKey: '$(CODETHREAT_API_KEY)'
+              serverUrl: '$(CODETHREAT_SERVER_URL)'  # Internal server
+              organizationId: '$(CODETHREAT_ORG_ID)'
+              
+              # Repository (auto-detected from build context)
+              repositoryUrl: '$(Build.Repository.Uri)'
+              branch: '$(Build.SourceBranchName)'
+              
+              # Scan Configuration
+              scanTypes: 'sast,sca,secrets'
+              waitForCompletion: true
+              timeout: 60  # Longer timeout for on-premises
+              pollInterval: 15
+              
+              # Build Protection (stricter for production)
+              failOnCritical: true
+              failOnHigh: true
+              maxViolations: 3
+              
+              # Output Configuration
+              outputFormat: 'sarif'
+              outputFile: 'codethreat-security.sarif'
+              
+              # Advanced Options
+              verbose: false  # Reduce log noise in production
+          
+          - script: |
+              echo "=== Security Scan Results ==="
+              echo "Repository: $(Build.Repository.Name)"
+              echo "Branch: $(Build.SourceBranchName)"
+              echo "Scan ID: $(CodeThreat.ScanId)"
+              echo "Total Violations: $(CodeThreat.ViolationCount)"
+              echo "Critical: $(CodeThreat.CriticalCount)"
+              echo "High: $(CodeThreat.HighCount)"
+              echo "Security Score: $(CodeThreat.SecurityScore)/100"
+              echo "Dashboard: $(CodeThreat.ScanUrl)"
+              echo "Results File: $(CodeThreat.ResultsFile)"
+              echo "=========================="
+            displayName: 'Security Scan Summary'
+            condition: always()
+          
+          - task: PublishTestResults@2
+            displayName: 'Publish Security Results'
+            condition: always()
+            inputs:
+              testResultsFormat: 'VSTest'
+              testResultsFiles: '$(CodeThreat.ResultsFile)'
+              testRunTitle: 'CodeThreat Security Analysis'
+              failTaskOnFailedTests: false
+          
+          - task: PublishBuildArtifacts@1
+            displayName: 'Archive Security Report'
+            condition: always()
+            inputs:
+              pathToPublish: '$(CodeThreat.ResultsFile)'
+              artifactName: 'SecurityReport'
+              artifactType: 'Container'
+
+  - stage: QualityGate
+    displayName: 'Security Quality Gate'
+    dependsOn: Security
+    condition: succeeded()
+    jobs:
+      - job: SecurityEvaluation
+        displayName: 'Evaluate Security Metrics'
+        steps:
+          - script: |
+              # Custom quality gate logic
+              CRITICAL_COUNT=$(CodeThreat.CriticalCount)
+              HIGH_COUNT=$(CodeThreat.HighCount)
+              SECURITY_SCORE=$(CodeThreat.SecurityScore)
+              
+              echo "Quality Gate Evaluation:"
+              echo "- Critical Vulnerabilities: $CRITICAL_COUNT"
+              echo "- High Vulnerabilities: $HIGH_COUNT"
+              echo "- Security Score: $SECURITY_SCORE/100"
+              
+              # Corporate security policies
+              if [ "$SECURITY_SCORE" -lt "90" ]; then
+                echo "##vso[task.logissue type=warning]Security score below corporate threshold (90)"
+              fi
+              
+              if [ "$HIGH_COUNT" -gt "5" ]; then
+                echo "##vso[task.logissue type=warning]High vulnerability count exceeds policy (5)"
+              fi
+              
+              # Notify security team
+              if [ "$CRITICAL_COUNT" -gt "0" ]; then
+                echo "##vso[task.logissue type=error]Critical vulnerabilities require immediate attention"
+                # Could trigger notifications to security team here
+              fi
+            displayName: 'Corporate Security Policy Check'
+
+  - stage: Build
+    displayName: 'Build Application'
+    dependsOn: QualityGate
+    condition: succeeded()
+    jobs:
+      - job: SecureBuild
+        displayName: 'Secure Application Build'
+        steps:
+          - script: |
+              echo "Building application with security score: $(CodeThreat.SecurityScore)/100"
+              echo "Security compliance: PASSED"
+              # Actual build steps here
+            displayName: 'Build Secure Application'
