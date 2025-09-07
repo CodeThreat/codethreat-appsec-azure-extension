@@ -1,61 +1,44 @@
-import * as tl from 'azure-pipelines-task-lib/task';
-import * as tr from 'azure-pipelines-task-lib/toolrunner';
-import { CodeThreatTask } from './lib/codethreat-task';
+/**
+ * CodeThreat Security Scan Task for Azure DevOps
+ * Uses CLI as a dependency instead of external installation
+ */
+
 import { TaskInputs } from './lib/task-inputs';
 import { Logger } from './lib/logger';
+import { CodeThreatTask } from './lib/codethreat-task';
 
 async function run(): Promise<void> {
   try {
-    const logger = new Logger();
+    // Initialize logger
+    const logger = new Logger(process.env.SYSTEM_DEBUG === 'true');
     
     logger.info('🚀 Starting CodeThreat Security Scan');
-    logger.info(`Repository: ${tl.getVariable('Build.Repository.Name')}`);
-    logger.info(`Branch: ${tl.getVariable('Build.SourceBranchName')}`);
-    logger.info(`Build ID: ${tl.getVariable('Build.BuildId')}`);
+    logger.info(`Repository: ${process.env.BUILD_REPOSITORY_NAME || 'Unknown'}`);
+    logger.info(`Agent: ${process.env.AGENT_NAME || 'Unknown'}`);
 
-    // Parse and validate inputs
-    const inputs = TaskInputs.parse();
-    logger.debug('Task inputs parsed', { inputs: { ...inputs, apiKey: '***' } });
-
-    // Execute CodeThreat security scan
+    // Parse task inputs
+    const inputs = TaskInputs.fromEnvironment();
+    
+    // Initialize and execute task
     const task = new CodeThreatTask(inputs, logger);
     const results = await task.execute();
 
-    // Set task outputs
-    tl.setVariable('CodeThreat.ScanId', results.scanId);
-    tl.setVariable('CodeThreat.RepositoryId', results.repositoryId);
-    tl.setVariable('CodeThreat.ViolationCount', results.violationCount.toString());
-    tl.setVariable('CodeThreat.CriticalCount', results.criticalCount.toString());
-    tl.setVariable('CodeThreat.HighCount', results.highCount.toString());
-    tl.setVariable('CodeThreat.SecurityScore', results.securityScore?.toString() || '');
-    tl.setVariable('CodeThreat.ScanUrl', results.scanUrl || '');
-    tl.setVariable('CodeThreat.ResultsFile', results.resultsFile);
-
-    // Log summary
-    logger.info('✅ CodeThreat Security Scan completed successfully');
-    logger.info(`📊 Results: ${results.violationCount} violations (Critical: ${results.criticalCount}, High: ${results.highCount})`);
+    logger.success('CodeThreat Security Scan completed successfully');
+    logger.info(`Scan ID: ${results.scanId}`);
+    logger.info(`Violations found: ${results.violationCount}`);
     
-    if (results.securityScore !== undefined) {
-      logger.info(`🎯 Security Score: ${results.securityScore}/100`);
-    }
-
-    if (results.scanUrl) {
-      logger.info(`🔗 View Results: ${results.scanUrl}`);
-    }
-
-    logger.info(`📄 Results saved to: ${results.resultsFile}`);
+    // Exit successfully
+    process.exit(0);
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
     
-    tl.error(`❌ CodeThreat Security Scan failed: ${errorMessage}`);
+    console.log(`##vso[task.logissue type=error]❌ Task Failed: ${errorMessage}`);
+    console.log(`##vso[task.setvariable variable=CodeThreat.Success]false`);
+    console.log(`##vso[task.setvariable variable=CodeThreat.Error]${errorMessage}`);
     
-    // Set error outputs
-    tl.setVariable('CodeThreat.Error', errorMessage);
-    tl.setVariable('CodeThreat.Success', 'false');
-    
-    // Fail the task
-    tl.setResult(tl.TaskResult.Failed, errorMessage);
+    // Exit with error
+    process.exit(1);
   }
 }
 

@@ -267,64 +267,187 @@
     <script>
         console.log('CodeThreat Results Tab loaded successfully');
         
-        // Simple demonstration - in production, this would read actual pipeline data
-        // For now, showing static demo data that proves the tab is working
+        // Parse URL parameters to get scan results data
+        function getUrlParameter(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
         
-        // You could enhance this to read from:
-        // 1. Pipeline variables (if accessible)
-        // 2. URL parameters
-        // 3. Local storage
-        // 4. Parent window messages
+        // Parse JSON data from URL parameter
+        function getScanDataFromUrl() {
+            try {
+                const dataParam = getUrlParameter('data');
+                if (dataParam) {
+                    return JSON.parse(decodeURIComponent(dataParam));
+                }
+            } catch (error) {
+                console.warn('Failed to parse scan data from URL:', error);
+            }
+            return null;
+        }
         
-        // Example of how to update values dynamically:
-        window.addEventListener('DOMContentLoaded', function() {
-            console.log('Tab initialized');
-            
-            // Simulate getting data (in real scenario, this would come from pipeline)
-            const mockData = {
+        // Get data from Azure DevOps build variables (if available)
+        function getScanDataFromBuildVariables() {
+            try {
+                // Try to access Azure DevOps SDK if available
+                if (window.VSS && VSS.getWebContext) {
+                    const webContext = VSS.getWebContext();
+                    console.log('Azure DevOps context available:', webContext);
+                }
+                
+                // Try to get data from URL parameters (set by Azure DevOps)
+                const buildVariables = {
+                    critical: parseInt(getUrlParameter('critical') || getUrlParameter('CodeThreat.CriticalCount') || '0'),
+                    high: parseInt(getUrlParameter('high') || getUrlParameter('CodeThreat.HighCount') || '0'), 
+                    medium: parseInt(getUrlParameter('medium') || getUrlParameter('CodeThreat.MediumCount') || '0'),
+                    low: parseInt(getUrlParameter('low') || getUrlParameter('CodeThreat.LowCount') || '0'),
+                    score: parseInt(getUrlParameter('score') || getUrlParameter('CodeThreat.SecurityScore') || '85'),
+                    duration: parseInt(getUrlParameter('duration') || getUrlParameter('CodeThreat.ScanDuration') || '0'),
+                    repository: getUrlParameter('repository') || getUrlParameter('CodeThreat.Repository') || 'Unknown Repository',
+                    branch: getUrlParameter('branch') || getUrlParameter('CodeThreat.Branch') || 'main',
+                    scanId: getUrlParameter('scanId') || getUrlParameter('CodeThreat.ScanId') || 'scan-' + Date.now(),
+                    totalViolations: parseInt(getUrlParameter('totalViolations') || getUrlParameter('CodeThreat.ViolationCount') || '0'),
+                    resultsFile: getUrlParameter('resultsFile') || getUrlParameter('CodeThreat.ResultsFile') || 'codethreat-results.json',
+                    scanTypes: getUrlParameter('scanTypes') || getUrlParameter('CodeThreat.ScanTypes') || 'SAST, SCA, SECRETS',
+                    status: getUrlParameter('status') || getUrlParameter('CodeThreat.Status') || 'completed',
+                    scanUrl: getUrlParameter('scanUrl') || getUrlParameter('CodeThreat.ScanUrl') || ''
+                };
+                
+                // Check if we have meaningful data
+                if (buildVariables.critical > 0 || buildVariables.high > 0 || buildVariables.medium > 0 || 
+                    buildVariables.low > 0 || buildVariables.score !== 85 || buildVariables.scanId !== 'scan-' + Date.now()) {
+                    console.log('Found real scan data from Azure DevOps variables');
+                    return buildVariables;
+                }
+                
+                return null;
+            } catch (error) {
+                console.warn('Failed to get build variables:', error);
+                return null;
+            }
+        }
+        
+        // Default/demo data
+        function getDefaultData() {
+            return {
                 critical: 0,
                 high: 0,
-                medium: 0,
-                low: 0,
-                score: 85,
-                duration: 50,
-                repository: 'Hello',
+                medium: 2,
+                low: 5,
+                score: 78,
+                duration: 45,
+                repository: 'Sample Repository',
                 branch: 'main',
-                scanId: 'scan-' + Date.now(),
-                totalViolations: 0
+                scanId: 'scan-demo-' + Date.now(),
+                totalViolations: 7,
+                resultsFile: 'codethreat-results.json',
+                scanTypes: 'SAST, SCA, SECRETS',
+                status: 'completed'
             };
+        }
+        
+        // Update UI with scan data
+        function updateUI(data) {
+            console.log('Updating UI with data:', data);
             
-            // Update the UI
-            document.getElementById('critical-count').textContent = mockData.critical;
-            document.getElementById('high-count').textContent = mockData.high;
-            document.getElementById('medium-count').textContent = mockData.medium;
-            document.getElementById('low-count').textContent = mockData.low;
-            document.getElementById('security-score').textContent = mockData.score;
-            document.getElementById('scan-duration').textContent = mockData.duration + 's';
-            document.getElementById('repo-name').textContent = mockData.repository;
-            document.getElementById('branch-name').textContent = mockData.branch;
-            document.getElementById('scan-id').textContent = mockData.scanId;
-            document.getElementById('total-violations').textContent = mockData.totalViolations;
+            // Update summary cards
+            document.getElementById('critical-count').textContent = data.critical;
+            document.getElementById('high-count').textContent = data.high;
+            document.getElementById('medium-count').textContent = data.medium;
+            document.getElementById('low-count').textContent = data.low;
+            document.getElementById('security-score').textContent = data.score;
+            document.getElementById('scan-duration').textContent = data.duration + 's';
+            
+            // Update scan details
+            document.getElementById('repo-name').textContent = data.repository;
+            document.getElementById('branch-name').textContent = data.branch;
+            document.getElementById('scan-id').textContent = data.scanId;
+            document.getElementById('total-violations').textContent = data.totalViolations;
+            document.getElementById('results-file').textContent = data.resultsFile;
+            document.getElementById('scan-types').textContent = data.scanTypes || 'SAST, SCA, SECRETS';
             
             // Update progress bar
             const progressBar = document.getElementById('score-progress');
-            progressBar.style.width = mockData.score + '%';
+            progressBar.style.width = data.score + '%';
             
-            // Update score color
-            if (mockData.score >= 90) {
-                progressBar.className = 'progress-fill score-excellent';
-            } else if (mockData.score >= 75) {
-                progressBar.className = 'progress-fill score-good';
-            } else if (mockData.score >= 60) {
-                progressBar.className = 'progress-fill score-fair';
-            } else if (mockData.score >= 40) {
-                progressBar.className = 'progress-fill score-poor';
-            } else {
-                progressBar.className = 'progress-fill score-critical';
+            // Update score color and description
+            let scoreClass = 'score-critical';
+            let scoreText = 'Critical - Immediate attention required';
+            
+            if (data.score >= 90) {
+                scoreClass = 'score-excellent';
+                scoreText = 'Excellent security posture';
+            } else if (data.score >= 75) {
+                scoreClass = 'score-good';
+                scoreText = 'Good security posture';
+            } else if (data.score >= 60) {
+                scoreClass = 'score-fair';
+                scoreText = 'Fair - Some improvements needed';
+            } else if (data.score >= 40) {
+                scoreClass = 'score-poor';
+                scoreText = 'Poor - Multiple issues found';
             }
             
+            progressBar.className = 'progress-fill ' + scoreClass;
             document.getElementById('score-description').textContent = 
-                `Security score: ${mockData.score}/100 - ${mockData.score >= 75 ? 'Good' : mockData.score >= 50 ? 'Fair' : 'Needs Improvement'} security posture`;
+                `Security score: ${data.score}/100 - ${scoreText}`;
+            
+            // Update violations section
+            const violationsContent = document.getElementById('violations-content');
+            if (data.totalViolations > 0) {
+                violationsContent.innerHTML = `
+                    <div style="text-align: center; padding: 20px;">
+                        <h3>⚠️ Security Issues Found</h3>
+                        <p>Found ${data.totalViolations} security issues that need attention:</p>
+                        <div style="margin: 20px 0;">
+                            ${data.critical > 0 ? `<p style="color: #d32f2f;">🔴 ${data.critical} Critical issues</p>` : ''}
+                            ${data.high > 0 ? `<p style="color: #f57c00;">🟠 ${data.high} High severity issues</p>` : ''}
+                            ${data.medium > 0 ? `<p style="color: #fbc02d;">🟡 ${data.medium} Medium severity issues</p>` : ''}
+                            ${data.low > 0 ? `<p style="color: #388e3c;">🟢 ${data.low} Low severity issues</p>` : ''}
+                        </div>
+                        <p>Review the detailed results file: <strong>${data.resultsFile}</strong></p>
+                    </div>
+                `;
+            } else {
+                violationsContent.innerHTML = `
+                    <div class="no-violations">
+                        <h3>🎉 No Security Violations Found!</h3>
+                        <p>Your code passed all security checks. Great job maintaining secure coding practices!</p>
+                        <p>✅ No critical vulnerabilities detected</p>
+                        <p>✅ No high severity issues found</p>
+                        <p>✅ Dependencies are secure</p>
+                        <p>✅ No hardcoded secrets detected</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // Initialize the tab
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('CodeThreat Results Tab initializing...');
+            
+            // Try to get data from various sources
+            let scanData = getScanDataFromUrl() || getScanDataFromBuildVariables();
+            
+            // If no real data available, use demo data
+            if (!scanData || Object.keys(scanData).length === 0) {
+                console.log('No scan data found, using demo data');
+                scanData = getDefaultData();
+            }
+            
+            // Update the UI
+            updateUI(scanData);
+            
+            console.log('CodeThreat Results Tab initialized successfully');
+        });
+        
+        // Listen for messages from parent window (Azure DevOps extension communication)
+        window.addEventListener('message', function(event) {
+            console.log('Received message:', event.data);
+            
+            if (event.data && event.data.type === 'codethreat-results') {
+                updateUI(event.data.data);
+            }
         });
     </script>
 </body>

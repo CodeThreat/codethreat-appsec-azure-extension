@@ -4,9 +4,10 @@
   "description": "CodeThreat Security Scan extension for Azure DevOps",
   "main": "dist/CodeThreatSecurityScan/index.js",
   "scripts": {
-    "build": "npm run build-standalone && npm run copy-files",
-    "build-standalone": "tsc src/CodeThreatSecurityScan/universal-standalone.ts --outDir dist/CodeThreatSecurityScan --target ES2020 --module commonjs --esModuleInterop --skipLibCheck",
-    "copy-files": "cp -r src/CodeThreatSecurityScan/task.json dist/CodeThreatSecurityScan/ && cp src/results-tab.html dist/results-tab.html && mv dist/CodeThreatSecurityScan/universal-standalone.js dist/CodeThreatSecurityScan/index.js",
+    "build": "npm run compile && npm run bundle && npm run copy-files",
+    "compile": "tsc",
+    "bundle": "webpack --mode production",
+    "copy-files": "cp src/CodeThreatSecurityScan/task.json dist/CodeThreatSecurityScan/ && cp src/CodeThreatSecurityScan/task.loc.json dist/CodeThreatSecurityScan/ && cp src/results-tab.html dist/",
     "package": "npm run build && tfx extension create --manifest-globs vss-extension.json",
     "dev": "tsc --watch",
     "clean": "rm -rf dist && rm -rf *.vsix",
@@ -24,7 +25,10 @@
   ],
   "author": "CodeThreat",
   "license": "MIT",
-  "dependencies": {},
+  "dependencies": {
+    "@codethreat/appsec-cli": "file:../codethreat-appsec-cli",
+    "azure-pipelines-task-lib": "^5.2.1"
+  },
   "devDependencies": {
     "@types/jest": "^29.0.0",
     "@types/node": "^18.0.0",

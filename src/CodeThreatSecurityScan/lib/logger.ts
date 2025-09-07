@@ -2,6 +2,11 @@ import * as tl from 'azure-pipelines-task-lib/task';
 
 export class Logger {
   private groupStack: string[] = [];
+  private verbose: boolean;
+
+  constructor(verbose: boolean = false) {
+    this.verbose = verbose;
+  }
 
   /**
    * Start a collapsible log group
@@ -89,7 +94,6 @@ export class Logger {
    * Check if verbose logging is enabled
    */
   private isVerbose(): boolean {
-    return tl.getVariable('CT_VERBOSE') === 'true' || 
-           tl.getVariable('System.Debug') === 'true';
+    return this.verbose || process.env.SYSTEM_DEBUG === 'true';
   }
 }

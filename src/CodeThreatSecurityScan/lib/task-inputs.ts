@@ -30,16 +30,45 @@ export interface TaskInputs {
 }
 
 export class TaskInputs {
+  static fromEnvironment(): TaskInputs {
+    return TaskInputs.parse();
+  }
+
   static parse(): TaskInputs {
     // Authentication inputs
-    const apiKey = tl.getInput('apiKey', true);
-    if (!apiKey) {
-      throw new Error('API key is required. Please provide a valid CodeThreat API key.');
+    // Authentication - Service connection or manual API key
+    const serviceConnection = tl.getInput('connectedServiceName', false);
+    let apiKey: string;
+    let serverUrl: string;
+
+    console.log(`🔍 Debug: serviceConnection = "${serviceConnection}"`);
+
+    if (serviceConnection) {
+      // Use service connection
+      console.log(`🔍 Debug: Using service connection: ${serviceConnection}`);
+      apiKey = tl.getEndpointAuthorizationParameter(serviceConnection, 'apitoken', false) || '';
+      serverUrl = tl.getEndpointUrl(serviceConnection, false) || '';
+      console.log(`🔍 Debug: Retrieved apiKey length: ${apiKey.length}`);
+      console.log(`🔍 Debug: Retrieved serverUrl: ${serverUrl}`);
+    } else {
+      // Use manual inputs
+      console.log(`🔍 Debug: Using manual inputs`);
+      apiKey = tl.getInput('apiKey', false) || '';
+      serverUrl = tl.getInput('serverUrl', false) || '';
+      console.log(`🔍 Debug: Manual apiKey length: ${apiKey.length}`);
+      console.log(`🔍 Debug: Manual serverUrl: ${serverUrl}`);
     }
 
-    const serverUrl = tl.getInput('serverUrl', true) || 'https://app.codethreat.com';
+    // Validate authentication
+    if (!apiKey) {
+      console.log(`❌ Debug: Authentication failed - no API key found`);
+      throw new Error('Authentication required: Either provide a service connection or manual API key.');
+    }
+    if (!serverUrl) {
+      throw new Error('Server URL is required. Please provide a valid CodeThreat server URL.');
+    }
     if (!this.isValidUrl(serverUrl)) {
-      throw new Error('Invalid server URL. Please provide a valid CodeThreat server URL.');
+      throw new Error('Invalid server URL format. Please provide a valid CodeThreat server URL.');
     }
 
     const organizationName = tl.getInput('organizationName', false);
@@ -53,23 +82,11 @@ export class TaskInputs {
                   tl.getVariable('Build.SourceBranchName') || 
                   'main';
 
-    // Scan configuration
-    const scanTypesInput = tl.getInput('scanTypes', false) || 'sast,sca,secrets';
-    const scanTypes = scanTypesInput.split(',').map(type => type.trim());
-
+    // Scan configuration (fixed values like Jenkins)
+    const scanTypes: string[] = []; // Always empty array
     const waitForCompletion = tl.getBoolInput('waitForCompletion', false) ?? true;
-    
-    const timeoutInput = tl.getInput('timeout', false) || '30';
-    const timeout = parseInt(timeoutInput, 10);
-    if (isNaN(timeout) || timeout < 1 || timeout > 120) {
-      throw new Error('Timeout must be between 1 and 120 minutes');
-    }
-
-    const pollIntervalInput = tl.getInput('pollInterval', false) || '10';
-    const pollInterval = parseInt(pollIntervalInput, 10);
-    if (isNaN(pollInterval) || pollInterval < 5 || pollInterval > 60) {
-      throw new Error('Poll interval must be between 5 and 60 seconds');
-    }
+    const timeout = 43200; // 12 hours (fixed)
+    const pollInterval = 30; // 30 seconds (fixed)
 
     // Output configuration
     const outputFormat = tl.getInput('outputFormat', false) || 'json';
