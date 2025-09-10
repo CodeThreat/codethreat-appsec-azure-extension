@@ -7,7 +7,7 @@ import * as path from 'path';
 interface CodeThreatAPIConfig {
   apiKey: string;
   serverUrl: string;
-  organizationName?: string;
+  organizationSlug: string;
   verbose?: boolean;
 }
 
@@ -33,6 +33,7 @@ interface ScanResult {
   scanDuration?: number;
   scanUrl?: string;
   completedAt?: Date;
+  typeBreakdown?: Record<string, number>;
 }
 
 interface ScanOptions {
@@ -63,8 +64,8 @@ export class CodeThreatApiClient {
     process.env.CT_SERVER_URL = config.serverUrl;
     process.env.CT_VERBOSE = config.verbose?.toString() || 'false';
     
-    if (config.organizationName) {
-      process.env.CT_ORG_NAME = config.organizationName;
+    if (config.organizationSlug) {
+      process.env.CT_ORG_SLUG = config.organizationSlug;
     }
     
     // Initialize CLI API client
@@ -97,71 +98,50 @@ export class CodeThreatApiClient {
     try {
       this.logger.step('Repository Setup', `Finding existing repository: ${repositoryUrl}`);
 
-      // Generate all possible URL variations for Azure DevOps
-      const urlVariations = this.normalizeAzureUrl(repositoryUrl);
-      this.logger.debug('URL variations to try', { variations: urlVariations });
-
-      let lastError: Error | null = null;
+      // Try to find existing repository with advanced backend URL matching
       
-      // Try each URL variation until we find a match
-      for (const urlVariation of urlVariations) {
-        try {
-          this.logger.debug(`Trying URL variation: ${urlVariation}`);
+      try {
+        const result = await this.cliClient.importRepository({
+          url: repositoryUrl,
+          organizationSlug: this.config.organizationSlug,
+          name: this.extractRepoName(repositoryUrl),
+          provider: 'azure_devops',
+          autoScan: false,
+          scanTypes: [],
+          isPrivate: false
+        });
+        
+        // If we found an existing repository, return it
+        if (result.alreadyExists) {
+          this.logger.info(`Repository found with URL: ${repositoryUrl}`);
           
-          const result = await this.cliClient.importRepository({
-            url: urlVariation,
-            name: this.extractRepoName(urlVariation),
-            provider: 'azure_devops',
-            autoScan: false,
-            scanTypes: [],
-            isPrivate: false
-          });
-          
-          // If we found an existing repository, return it
-          if (result.alreadyExists) {
-            this.logger.info(`Repository found with URL: ${urlVariation}`);
-            
-            const repository: Repository = {
-              id: result.repository.id,
-              name: result.repository.name,
-              url: result.repository.url,
-              provider: result.repository.provider,
-              organizationSlug: this.config.organizationName
-            };
+          const repository: Repository = {
+            id: result.repository.id,
+            name: result.repository.name,
+            url: result.repository.url,
+            provider: result.repository.provider,
+            organizationSlug: this.config.organizationSlug
+          };
 
-            this.logger.debug('Repository details', {
-              id: repository.id,
-              name: repository.name,
-              provider: repository.provider,
-              matchedUrl: urlVariation
-            });
-
-            return repository;
-          } else {
-            // Repository was auto-created, this means it wasn't found in existing repos
-            this.logger.warning(`Repository auto-created with URL: ${urlVariation} - this suggests it wasn't pre-imported`);
-          }
-          
-        } catch (error) {
-          lastError = error instanceof Error ? error : new Error('Unknown error');
-          this.logger.debug(`URL variation failed: ${urlVariation} - ${lastError.message}`);
-          continue;
+          return repository;
+        } else {
+          // Repository was auto-created, this means it wasn't found in existing repos
+          this.logger.warning(`Repository auto-created - this suggests it wasn't pre-imported`);
+          throw new Error('Repository not found in existing imports');
         }
+        
+        } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        
+        throw new Error(
+          `Repository not found: ${repositoryUrl}\n` +
+          `Please import this repository through the CodeThreat web interface first.\n` +
+          `The backend now supports advanced URL matching for Azure DevOps repositories.\n` +
+          `Error: ${errorMessage}`
+        );
       }
-
-      // If we get here, no URL variation found an existing repository
-      throw new Error(
-        `Repository not found with any URL variation.\n` +
-        `Tried URLs: ${urlVariations.join(', ')}\n` +
-        `Please import this repository through the CodeThreat web interface first.\n` +
-        `Make sure to use the exact URL format that matches your Azure DevOps repository.\n` +
-        `Last error: ${lastError?.message || 'Unknown error'}`
-      );
 
     } catch (error) {
-      if (error instanceof Error && error.message.includes('Repository not found with any URL variation')) {
-        throw error; // Re-throw our custom error
-      }
       throw new Error(`Repository setup failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
@@ -174,8 +154,10 @@ export class CodeThreatApiClient {
       this.logger.step('Scan Execution', `Starting security scan`);
 
       // Use real CLI API client with fixed parameters (like Jenkins)
+      
       const result = await this.cliClient.runScan({
         repositoryId,
+        organizationSlug: this.config.organizationSlug,
         branch: options.branch,
         scanTypes: [], // Always empty array
         wait: options.wait,
@@ -184,7 +166,7 @@ export class CodeThreatApiClient {
         scanTrigger: 'azure_devops' as any // Fixed trigger type
       });
       
-      const scanResult: ScanResult = {
+      let scanResult: ScanResult = {
         id: result.scan.id,
         repositoryId,
         branch: options.branch,
@@ -199,6 +181,41 @@ export class CodeThreatApiClient {
         completedAt: result.synchronous ? new Date() : undefined
       };
 
+      // If scan completed but no results in response, get actual results
+      if (result.synchronous && (!result.results || result.results.total === 0)) {
+        try {
+          const detailedResults = await this.cliClient.exportScanResults({
+            scanId: result.scan.id,
+            format: 'json',
+            includeMetadata: true
+          });
+          
+          // Update scan result with actual violation counts
+          if (detailedResults.results && typeof detailedResults.results === 'object') {
+            const results = detailedResults.results as any;
+            if (results.summary) {
+              scanResult.violationCount = results.summary.total || 0;
+              scanResult.criticalCount = results.summary.critical || 0;
+              scanResult.highCount = results.summary.high || 0;
+              scanResult.mediumCount = results.summary.medium || 0;
+              scanResult.lowCount = results.summary.low || 0;
+              
+              // Build violation type breakdown
+              if (results.violations && Array.isArray(results.violations)) {
+                const typeBreakdown: Record<string, number> = {};
+                results.violations.forEach((violation: any) => {
+                  const type = violation.type || 'UNKNOWN';
+                  typeBreakdown[type] = (typeBreakdown[type] || 0) + 1;
+                });
+                scanResult.typeBreakdown = typeBreakdown;
+              }
+            }
+          }
+        } catch (error) {
+          this.logger.warning(`Failed to get detailed results: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+      }
+
       // Generate scan URL
       scanResult.scanUrl = this.generateScanUrl(scanResult.id);
 
@@ -207,6 +224,15 @@ export class CodeThreatApiClient {
       if (result.synchronous) {
         this.logger.info(`Scan completed in ${result.duration} seconds`);
         this.logger.info(`Violations found: ${scanResult.violationCount} (Critical: ${scanResult.criticalCount}, High: ${scanResult.highCount})`);
+        
+        // Log violation types if available
+        if (scanResult.typeBreakdown && Object.keys(scanResult.typeBreakdown).length > 0) {
+          this.logger.info('📊 Violation Types:');
+          Object.entries(scanResult.typeBreakdown).forEach(([type, count]) => {
+            const friendlyName = this.getViolationTypeFriendlyName(type);
+            this.logger.info(`   ${friendlyName}: ${count}`);
+          });
+        }
       } else {
         this.logger.info('Scan started asynchronously');
         this.logger.warning('Consider setting waitForCompletion: true for CI/CD workflows');
@@ -261,41 +287,6 @@ export class CodeThreatApiClient {
     return match ? match[1] : 'unknown-repository';
   }
 
-  /**
-   * Normalize Azure DevOps URLs for flexible matching
-   */
-  private normalizeAzureUrl(url: string): string[] {
-    // Remove protocol and credentials
-    let cleanUrl = url.replace(/^https?:\/\//, '').replace(/^[^@]+@/, '');
-    
-    // Extract components from Azure DevOps URL
-    // Format: dev.azure.com/org/project/_git/repo
-    const azureMatch = cleanUrl.match(/^dev\.azure\.com\/([^\/]+)\/([^\/]+)\/_git\/([^\/\?]+)/);
-    
-    if (azureMatch) {
-      const [, org, project, repo] = azureMatch;
-      
-      // Generate all possible URL variations
-      return [
-        // Original format
-        url,
-        // Without credentials
-        `https://dev.azure.com/${org}/${project}/_git/${repo}`,
-        // With credentials (common format)
-        `https://${org}@dev.azure.com/${org}/${project}/_git/${repo}`,
-        // .git suffix variations
-        `https://dev.azure.com/${org}/${project}/_git/${repo}.git`,
-        `https://${org}@dev.azure.com/${org}/${project}/_git/${repo}.git`,
-        // Without protocol
-        `dev.azure.com/${org}/${project}/_git/${repo}`,
-        // SSH format
-        `git@ssh.dev.azure.com:v3/${org}/${project}/${repo}`
-      ];
-    }
-    
-    // For non-Azure URLs, return original
-    return [url];
-  }
 
   /**
    * Generate URL to view scan results in CodeThreat dashboard
@@ -303,10 +294,32 @@ export class CodeThreatApiClient {
   private generateScanUrl(scanId: string): string {
     const baseUrl = this.config.serverUrl.replace('/api', '').replace('api.', 'app.');
     
-    if (this.config.organizationName) {
-      return `${baseUrl}/${this.config.organizationName}/scans/${scanId}`;
+    if (this.config.organizationSlug) {
+      return `${baseUrl}/${this.config.organizationSlug}/scans/${scanId}`;
     }
     
     return `${baseUrl}/scans/${scanId}`;
+  }
+
+  /**
+   * Get friendly name for violation type
+   */
+  private getViolationTypeFriendlyName(type: string): string {
+    switch (type.toUpperCase()) {
+      case 'SCA':
+        return 'Dependencies';
+      case 'SAST':
+      case 'AGENTIC_SAST':
+        return 'Security Issues';
+      case 'SECRET':
+      case 'SECRETS':
+        return 'Secrets';
+      case 'IAC':
+        return 'Infrastructure';
+      case 'SBOM':
+        return 'Software Bill of Materials';
+      default:
+        return type.substring(0, 1).toUpperCase() + type.substring(1).toLowerCase();
+    }
   }
 }

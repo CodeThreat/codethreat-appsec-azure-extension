@@ -4,7 +4,7 @@ export interface TaskInputs {
   // Authentication
   apiKey: string;
   serverUrl: string;
-  organizationName?: string;
+  organizationSlug: string;
 
   // Repository Configuration
   repositoryUrl: string;
@@ -41,27 +41,18 @@ export class TaskInputs {
     let apiKey: string;
     let serverUrl: string;
 
-    console.log(`🔍 Debug: serviceConnection = "${serviceConnection}"`);
-
     if (serviceConnection) {
       // Use service connection
-      console.log(`🔍 Debug: Using service connection: ${serviceConnection}`);
       apiKey = tl.getEndpointAuthorizationParameter(serviceConnection, 'apitoken', false) || '';
       serverUrl = tl.getEndpointUrl(serviceConnection, false) || '';
-      console.log(`🔍 Debug: Retrieved apiKey length: ${apiKey.length}`);
-      console.log(`🔍 Debug: Retrieved serverUrl: ${serverUrl}`);
     } else {
       // Use manual inputs
-      console.log(`🔍 Debug: Using manual inputs`);
       apiKey = tl.getInput('apiKey', false) || '';
       serverUrl = tl.getInput('serverUrl', false) || '';
-      console.log(`🔍 Debug: Manual apiKey length: ${apiKey.length}`);
-      console.log(`🔍 Debug: Manual serverUrl: ${serverUrl}`);
     }
 
     // Validate authentication
     if (!apiKey) {
-      console.log(`❌ Debug: Authentication failed - no API key found`);
       throw new Error('Authentication required: Either provide a service connection or manual API key.');
     }
     if (!serverUrl) {
@@ -71,7 +62,11 @@ export class TaskInputs {
       throw new Error('Invalid server URL format. Please provide a valid CodeThreat server URL.');
     }
 
-    const organizationName = tl.getInput('organizationName', false);
+    const organizationSlug = tl.getInput('organizationSlug', true) || '';
+    
+    if (!organizationSlug) {
+      throw new Error('Organization slug is required. Please provide a valid organization slug.');
+    }
 
     // Repository configuration
     const repositoryUrl = tl.getInput('repositoryUrl', false) || 
@@ -108,7 +103,7 @@ export class TaskInputs {
     return {
       apiKey,
       serverUrl,
-      organizationName,
+      organizationSlug,
       repositoryUrl,
       branch,
       scanTypes,

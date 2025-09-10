@@ -7,6 +7,9 @@
   "description": "Static application security testing and dependency analysis for Azure DevOps pipelines with CodeThreat",
   "public": true,
   "categories": ["Azure Pipelines"],
+  "icons": {
+    "default": "images/logo.png"
+  },
   "tags": [
     "security",
     "sast",
@@ -21,7 +24,15 @@
   ],
   "files": [
     {
-      "path": "dist",
+      "path": "dist/CodeThreatSecurityScan",
+      "addressable": true
+    },
+    {
+      "path": "dist/results-tab.html",
+      "addressable": true
+    },
+    {
+      "path": "images",
       "addressable": true
     }
   ],
@@ -41,7 +52,7 @@
         "description": "Service connection for CodeThreat security scanning platform",
         "url": {
           "displayName": "Server URL",
-          "helpText": "CodeThreat server URL (e.g., https://app.codethreat.com)",
+          "helpText": "CodeThreat server URL (e.g., https://your-instance.codethreat.com)",
           "value": "https://app.codethreat.com",
           "isVisible": true
         },

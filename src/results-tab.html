@@ -4,38 +4,69 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CodeThreat Security Results</title>
+    
+    <!-- Azure DevOps SDK -->
+    <script src="https://dev.azure.com/mseng/_apis/public/gallery/publisher/ms/extension/vss-web-extension-sdk/content/VSS.SDK.min.js"></script>
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Segoe UI', 'SF Pro Display', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
             margin: 0;
-            padding: 20px;
-            background-color: #f8f9fa;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
             color: #333;
+            min-height: 100vh;
+            position: relative;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 40% 80%, rgba(120, 219, 255, 0.3) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
         }
         
         .container {
             max-width: 1200px;
             margin: 0 auto;
+            padding: 24px;
+            position: relative;
+            z-index: 1;
         }
         
         .header {
-            background: linear-gradient(135deg, #2e7d32, #4caf50);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
             color: white;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 32px;
+            border-radius: 20px;
+            margin-bottom: 32px;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
         }
         
         .header h1 {
             margin: 0;
-            font-size: 24px;
-            font-weight: 600;
+            font-size: 32px;
+            font-weight: 800;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
         }
         
         .header p {
-            margin: 8px 0 0 0;
+            margin: 12px 0 0 0;
             opacity: 0.9;
+            font-size: 16px;
+            font-weight: 500;
         }
         
         .summary-cards {
@@ -46,51 +77,92 @@
         }
         
         .card {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            border-left: 4px solid;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
         }
         
-        .card.critical { border-left-color: #d32f2f; }
-        .card.high { border-left-color: #f57c00; }
-        .card.medium { border-left-color: #fbc02d; }
-        .card.low { border-left-color: #388e3c; }
-        .card.score { border-left-color: #1976d2; }
-        .card.duration { border-left-color: #7b1fa2; }
+        .card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            z-index: 1;
+        }
+        
+        .card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 
+                0 16px 48px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        
+        .card.critical::before { background: linear-gradient(180deg, #d32f2f, #b71c1c); }
+        .card.high::before { background: linear-gradient(180deg, #f57c00, #e65100); }
+        .card.medium::before { background: linear-gradient(180deg, #fbc02d, #f57f17); }
+        .card.low::before { background: linear-gradient(180deg, #388e3c, #2e7d32); }
+        .card.score::before { background: linear-gradient(180deg, #1976d2, #1565c0); }
+        .card.duration::before { background: linear-gradient(180deg, #7b1fa2, #6a1b9a); }
         
         .card-value {
-            font-size: 32px;
-            font-weight: 700;
-            margin-bottom: 4px;
+            font-size: 40px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            position: relative;
+            z-index: 2;
         }
         
         .card-label {
             font-size: 14px;
-            color: #666;
+            color: rgba(255, 255, 255, 0.9);
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 1px;
+            font-weight: 600;
+            position: relative;
+            z-index: 2;
         }
         
         .details-section {
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            margin-bottom: 32px;
             overflow: hidden;
         }
         
         .section-header {
-            background: #f5f5f5;
-            padding: 16px 20px;
-            border-bottom: 1px solid #e0e0e0;
-            font-weight: 600;
-            font-size: 16px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-weight: 700;
+            font-size: 18px;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
         }
         
         .section-content {
-            padding: 20px;
+            padding: 24px;
+            position: relative;
+            z-index: 1;
         }
         
         .info-table {
@@ -100,15 +172,21 @@
         
         .info-table th,
         .info-table td {
-            padding: 12px;
+            padding: 16px 12px;
             text-align: left;
-            border-bottom: 1px solid #e0e0e0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
         
         .info-table th {
-            background-color: #f5f5f5;
-            font-weight: 600;
-            color: #333;
+            background-color: rgba(255, 255, 255, 0.1);
+            font-weight: 700;
+            color: white;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        
+        .info-table td {
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: 500;
         }
         
         .progress-bar {
@@ -152,6 +230,73 @@
         .btn:hover {
             background-color: #1565c0;
         }
+        
+        .type-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        
+        .type-card {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .type-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            z-index: 1;
+        }
+        
+        .type-card.sca::before { background: linear-gradient(180deg, #1976d2, #1565c0); }
+        .type-card.sast::before { background: linear-gradient(180deg, #d32f2f, #b71c1c); }
+        .type-card.secret::before { background: linear-gradient(180deg, #7b1fa2, #6a1b9a); }
+        .type-card.iac::before { background: linear-gradient(180deg, #388e3c, #2e7d32); }
+        .type-card.sbom::before { background: linear-gradient(180deg, #fbc02d, #f57f17); }
+        
+        .type-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        }
+        
+        .type-icon {
+            font-size: 32px;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .type-info {
+            flex: 1;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .type-label {
+            color: white;
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        
+        .type-count {
+            color: white;
+            font-size: 24px;
+            font-weight: 800;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
     </style>
 </head>
 <body>
@@ -186,6 +331,16 @@
             <div class="card duration">
                 <div class="card-value" id="scan-duration">50s</div>
                 <div class="card-label">Scan Duration</div>
+            </div>
+        </div>
+
+        <!-- Violation Types -->
+        <div class="details-section" id="violation-types-section" style="display: none;">
+            <div class="section-header">📊 Violation Types</div>
+            <div class="section-content">
+                <div class="type-grid" id="type-grid">
+                    <!-- Violation types will be populated by JavaScript -->
+                </div>
             </div>
         </div>
 
@@ -265,6 +420,20 @@
     </div>
 
     <script>
+        // Fix for Azure DevOps CommonJS compatibility
+        if (typeof exports === 'undefined') {
+            window.exports = {};
+        }
+        if (typeof module === 'undefined') {
+            window.module = { exports: {} };
+        }
+        
+        // Initialize Azure DevOps SDK first
+        VSS.init({
+            explicitNotifyLoaded: true,
+            usePlatformStyles: true
+        });
+        
         console.log('CodeThreat Results Tab loaded successfully');
         
         // Parse URL parameters to get scan results data
@@ -293,6 +462,16 @@
                 if (window.VSS && VSS.getWebContext) {
                     const webContext = VSS.getWebContext();
                     console.log('Azure DevOps context available:', webContext);
+                    
+                    // Try to get build variables from Azure DevOps context
+                    VSS.ready(() => {
+                        try {
+                            const buildService = VSS.getService(VSS.ServiceIds.ExtensionData);
+                            console.log('Azure DevOps build service available');
+                        } catch (e) {
+                            console.log('Azure DevOps build service not available:', e);
+                        }
+                    });
                 }
                 
                 // Try to get data from URL parameters (set by Azure DevOps)
@@ -310,13 +489,25 @@
                     resultsFile: getUrlParameter('resultsFile') || getUrlParameter('CodeThreat.ResultsFile') || 'codethreat-results.json',
                     scanTypes: getUrlParameter('scanTypes') || getUrlParameter('CodeThreat.ScanTypes') || 'SAST, SCA, SECRETS',
                     status: getUrlParameter('status') || getUrlParameter('CodeThreat.Status') || 'completed',
-                    scanUrl: getUrlParameter('scanUrl') || getUrlParameter('CodeThreat.ScanUrl') || ''
+                    scanUrl: getUrlParameter('scanUrl') || getUrlParameter('CodeThreat.ScanUrl') || '',
+                    violationTypes: {}
                 };
+                
+                // Try to parse violation types from URL parameter
+                try {
+                    const violationTypesParam = getUrlParameter('violationTypes') || getUrlParameter('CodeThreat.ViolationTypes');
+                    if (violationTypesParam) {
+                        buildVariables.violationTypes = JSON.parse(decodeURIComponent(violationTypesParam));
+                        console.log('Parsed violation types:', buildVariables.violationTypes);
+                    }
+                } catch (e) {
+                    console.warn('Failed to parse violation types:', e);
+                }
                 
                 // Check if we have meaningful data
                 if (buildVariables.critical > 0 || buildVariables.high > 0 || buildVariables.medium > 0 || 
-                    buildVariables.low > 0 || buildVariables.score !== 85 || buildVariables.scanId !== 'scan-' + Date.now()) {
-                    console.log('Found real scan data from Azure DevOps variables');
+                    buildVariables.low > 0 || buildVariables.score !== 85 || buildVariables.totalViolations > 0) {
+                    console.log('Found real scan data from Azure DevOps variables:', buildVariables);
                     return buildVariables;
                 }
                 
@@ -346,6 +537,20 @@
             };
         }
         
+        // Get violation type info
+        function getViolationTypeInfo(type) {
+            const types = {
+                'SCA': { icon: '📦', name: 'Dependencies', class: 'sca' },
+                'SAST': { icon: '🔍', name: 'Security Issues', class: 'sast' },
+                'AGENTIC_SAST': { icon: '🔍', name: 'Security Issues', class: 'sast' },
+                'SECRET': { icon: '🔐', name: 'Secrets', class: 'secret' },
+                'SECRETS': { icon: '🔐', name: 'Secrets', class: 'secret' },
+                'IAC': { icon: '☁️', name: 'Infrastructure', class: 'iac' },
+                'SBOM': { icon: '📋', name: 'Software Bill of Materials', class: 'sbom' }
+            };
+            return types[type.toUpperCase()] || { icon: '⚠️', name: type, class: 'other' };
+        }
+
         // Update UI with scan data
         function updateUI(data) {
             console.log('Updating UI with data:', data);
@@ -357,6 +562,34 @@
             document.getElementById('low-count').textContent = data.low;
             document.getElementById('security-score').textContent = data.score;
             document.getElementById('scan-duration').textContent = data.duration + 's';
+            
+            // Update violation types if available
+            if (data.violationTypes && Object.keys(data.violationTypes).length > 0) {
+                const typeGrid = document.getElementById('type-grid');
+                const typeSection = document.getElementById('violation-types-section');
+                
+                typeGrid.innerHTML = '';
+                
+                Object.entries(data.violationTypes).forEach(([type, count]) => {
+                    if (count > 0) {
+                        const typeInfo = getViolationTypeInfo(type);
+                        const typeCard = document.createElement('div');
+                        typeCard.className = `type-card ${typeInfo.class}`;
+                        typeCard.innerHTML = `
+                            <div class="type-icon">${typeInfo.icon}</div>
+                            <div class="type-info">
+                                <div class="type-label">${typeInfo.name}</div>
+                                <div class="type-count">${count}</div>
+                            </div>
+                        `;
+                        typeGrid.appendChild(typeCard);
+                    }
+                });
+                
+                if (typeGrid.children.length > 0) {
+                    typeSection.style.display = 'block';
+                }
+            }
             
             // Update scan details
             document.getElementById('repo-name').textContent = data.repository;
@@ -423,7 +656,7 @@
         }
         
         // Initialize the tab
-        window.addEventListener('DOMContentLoaded', function() {
+        function initializeTab() {
             console.log('CodeThreat Results Tab initializing...');
             
             // Try to get data from various sources
@@ -439,6 +672,20 @@
             updateUI(scanData);
             
             console.log('CodeThreat Results Tab initialized successfully');
+            
+            // Notify Azure DevOps that the extension is loaded
+            if (window.VSS) {
+                VSS.notifyLoadSucceeded();
+            }
+        }
+        
+        // Wait for both DOM and VSS to be ready
+        VSS.ready(() => {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initializeTab);
+            } else {
+                initializeTab();
+            }
         });
         
         // Listen for messages from parent window (Azure DevOps extension communication)

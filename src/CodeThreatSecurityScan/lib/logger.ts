@@ -30,9 +30,13 @@ export class Logger {
    * Log an informational message
    */
   info(message: string, metadata?: any): void {
+    // Use tl.debug for real-time logging in Azure DevOps
+    tl.debug(`ℹ️ ${message}`);
     console.log(`ℹ️ ${message}`);
     if (metadata && this.isVerbose()) {
-      console.log(`   Details: ${JSON.stringify(metadata, null, 2)}`);
+      const details = `   Details: ${JSON.stringify(metadata, null, 2)}`;
+      tl.debug(details);
+      console.log(details);
     }
   }
 
@@ -40,22 +44,18 @@ export class Logger {
    * Log a step in the process
    */
   step(title: string, message?: string): void {
-    if (message) {
-      console.log(`🔄 ${title}: ${message}`);
-    } else {
-      console.log(`🔄 ${title}`);
-    }
+    const logMessage = message ? `🔄 ${title}: ${message}` : `🔄 ${title}`;
+    tl.debug(logMessage);
+    console.log(logMessage);
   }
 
   /**
    * Log a success message
    */
   success(title: string, message?: string): void {
-    if (message) {
-      console.log(`✅ ${title}: ${message}`);
-    } else {
-      console.log(`✅ ${title}`);
-    }
+    const logMessage = message ? `✅ ${title}: ${message}` : `✅ ${title}`;
+    tl.debug(logMessage);
+    console.log(logMessage);
   }
 
   /**

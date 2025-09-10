@@ -7,12 +7,13 @@
   "helpMarkDown": "[Learn more about CodeThreat](https://docs.codethreat.com/azure-devops)",
   "category": "Test",
   "author": "CodeThreat",
-  "version": {
-    "Major": 1,
-    "Minor": 0,
-    "Patch": 0
-  },
+    "version": {
+        "Major": 1,
+        "Minor": 0,
+        "Patch": 0
+    },
   "instanceNameFormat": "CodeThreat Security Scan",
+  "iconUrl": "task-icon.png",
   "groups": [
     {
       "name": "authentication",
@@ -62,20 +63,20 @@
       "name": "serverUrl",
       "type": "string", 
       "label": "Server URL (if not using service connection)",
-      "defaultValue": "https://app.codethreat.com",
+      "defaultValue": "",
       "required": false,
       "groupName": "authentication",
       "helpMarkDown": "CodeThreat server URL. Only required if not using a service connection.",
       "visibleRule": "connectedServiceName = \"\""
     },
     {
-      "name": "organizationName",
+      "name": "organizationSlug",
       "type": "string",
-      "label": "Organization Name",
+      "label": "Organization Slug",
       "defaultValue": "",
-      "required": false,
+      "required": true,
       "groupName": "authentication",
-      "helpMarkDown": "CodeThreat organization name (auto-detected if not specified)"
+      "helpMarkDown": "CodeThreat organization slug (required). You can find this in your organization settings."
     },
     {
       "name": "repositoryUrl",
@@ -96,24 +97,6 @@
       "helpMarkDown": "Branch to scan (auto-detected from build context)"
     },
     {
-      "name": "scanTypes",
-      "type": "pickList",
-      "label": "Scan Types",
-      "defaultValue": "sast,sca,secrets",
-      "required": false,
-      "groupName": "scanConfig",
-      "options": {
-        "sast": "SAST (Static Application Security Testing)",
-        "sca": "SCA (Software Composition Analysis)", 
-        "secrets": "Secrets Detection",
-        "iac": "Infrastructure as Code",
-        "sast,sca": "SAST + SCA",
-        "sast,sca,secrets": "SAST + SCA + Secrets",
-        "sast,sca,secrets,iac": "All Scan Types"
-      },
-      "helpMarkDown": "Types of security scans to perform"
-    },
-    {
       "name": "waitForCompletion",
       "type": "boolean",
       "label": "Wait for Completion",
@@ -121,24 +104,6 @@
       "required": false,
       "groupName": "scanConfig",
       "helpMarkDown": "Wait for scan completion before proceeding to next task"
-    },
-    {
-      "name": "timeout",
-      "type": "string",
-      "label": "Timeout (minutes)",
-      "defaultValue": "30",
-      "required": false,
-      "groupName": "scanConfig",
-      "helpMarkDown": "Maximum time to wait for scan completion (1-120 minutes)"
-    },
-    {
-      "name": "pollInterval",
-      "type": "string",
-      "label": "Poll Interval (seconds)",
-      "defaultValue": "10",
-      "required": false,
-      "groupName": "scanConfig",
-      "helpMarkDown": "Polling interval for scan status (5-60 seconds)"
     },
     {
       "name": "outputFormat",

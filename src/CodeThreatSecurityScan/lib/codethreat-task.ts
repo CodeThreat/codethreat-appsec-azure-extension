@@ -30,7 +30,7 @@ export class CodeThreatTask {
     this.apiClient = new CodeThreatApiClient({
       apiKey: inputs.apiKey,
       serverUrl: inputs.serverUrl,
-      organizationName: inputs.organizationName,
+      organizationSlug: inputs.organizationSlug,
       verbose: inputs.verbose
     }, logger);
   }
@@ -154,7 +154,8 @@ export class CodeThreatTask {
       resultsFile: this.inputs.outputFile || 'codethreat-results.json',
       scanTypes: 'SAST, SCA, SECRETS',
       status: scanResult.status || 'completed',
-      scanUrl: scanResult.scanUrl
+      scanUrl: scanResult.scanUrl,
+      violationTypes: scanResult.typeBreakdown || {}
     };
     
     // Set the complete results data as a JSON string for the results tab
