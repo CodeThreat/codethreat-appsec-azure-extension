@@ -191,34 +191,134 @@ export class CodeThreatTask {
   }
 
   /**
-   * Check if build should fail based on violation counts
+   * Check if build should fail based on violation counts and thresholds
    */
   private checkFailureConditions(scanResult: any): void {
-    const { criticalCount, highCount, violationCount } = scanResult;
-
-    if (this.inputs.failOnCritical && criticalCount > 0) {
-      throw new Error(`Build failed: ${criticalCount} critical vulnerabilities found`);
+    let { criticalCount, highCount, mediumCount, lowCount, violationCount } = scanResult;
+    
+    const excludedTypes: string[] = [];
+    let excludedTotal = 0;
+    
+    // If SCA should be excluded from fail conditions, subtract SCA counts
+    if (!this.inputs.enableScaForFailCondition) {
+      const scaCritical = scanResult.scaCriticalCount || 0;
+      const scaHigh = scanResult.scaHighCount || 0;
+      const scaMedium = scanResult.scaMediumCount || 0;
+      const scaLow = scanResult.scaLowCount || 0;
+      const scaTotal = scaCritical + scaHigh + scaMedium + scaLow;
+      
+      criticalCount = Math.max(0, criticalCount - scaCritical);
+      highCount = Math.max(0, highCount - scaHigh);
+      mediumCount = Math.max(0, mediumCount - scaMedium);
+      lowCount = Math.max(0, lowCount - scaLow);
+      violationCount = Math.max(0, violationCount - scaTotal);
+      
+      if (scaTotal > 0) {
+        excludedTypes.push(`SCA (${scaTotal})`);
+        excludedTotal += scaTotal;
+      }
+    }
+    
+    // If Secrets should be excluded from fail conditions, subtract Secrets counts
+    if (!this.inputs.enableSecretsForFailCondition) {
+      const secretsCritical = scanResult.secretsCriticalCount || 0;
+      const secretsHigh = scanResult.secretsHighCount || 0;
+      const secretsMedium = scanResult.secretsMediumCount || 0;
+      const secretsLow = scanResult.secretsLowCount || 0;
+      const secretsTotal = secretsCritical + secretsHigh + secretsMedium + secretsLow;
+      
+      criticalCount = Math.max(0, criticalCount - secretsCritical);
+      highCount = Math.max(0, highCount - secretsHigh);
+      mediumCount = Math.max(0, mediumCount - secretsMedium);
+      lowCount = Math.max(0, lowCount - secretsLow);
+      violationCount = Math.max(0, violationCount - secretsTotal);
+      
+      if (secretsTotal > 0) {
+        excludedTypes.push(`Secrets (${secretsTotal})`);
+        excludedTotal += secretsTotal;
+      }
+    }
+    
+    // If Infrastructure (IaC) should be excluded from fail conditions, subtract IAC counts
+    if (!this.inputs.enableInfrastructureForFailCondition) {
+      const iacCritical = scanResult.iacCriticalCount || 0;
+      const iacHigh = scanResult.iacHighCount || 0;
+      const iacMedium = scanResult.iacMediumCount || 0;
+      const iacLow = scanResult.iacLowCount || 0;
+      const iacTotal = iacCritical + iacHigh + iacMedium + iacLow;
+      
+      criticalCount = Math.max(0, criticalCount - iacCritical);
+      highCount = Math.max(0, highCount - iacHigh);
+      mediumCount = Math.max(0, mediumCount - iacMedium);
+      lowCount = Math.max(0, lowCount - iacLow);
+      violationCount = Math.max(0, violationCount - iacTotal);
+      
+      if (iacTotal > 0) {
+        excludedTypes.push(`Infrastructure (${iacTotal})`);
+        excludedTotal += iacTotal;
+      }
+    }
+    
+    // Log excluded violations if any
+    if (excludedTypes.length > 0) {
+      this.logger.info(`Violations excluded from threshold checks: ${excludedTypes.join(', ')} (${excludedTotal} total excluded)`);
     }
 
-    if (this.inputs.failOnHigh && highCount > 0) {
-      throw new Error(`Build failed: ${highCount} high severity vulnerabilities found`);
+    // Critical threshold check
+    if (this.inputs.maxCritical >= 0 && criticalCount >= this.inputs.maxCritical) {
+      const excludedInfo = excludedTypes.length > 0 ? ` (${excludedTypes.join(', ')} excluded)` : '';
+      throw new Error(`Build failed: ${criticalCount} critical vulnerabilities found (threshold: ${this.inputs.maxCritical})${excludedInfo}`);
     }
 
+    // High threshold check
+    if (this.inputs.maxHigh >= 0 && highCount >= this.inputs.maxHigh) {
+      const excludedInfo = excludedTypes.length > 0 ? ` (${excludedTypes.join(', ')} excluded)` : '';
+      throw new Error(`Build failed: ${highCount} high severity vulnerabilities found (threshold: ${this.inputs.maxHigh})${excludedInfo}`);
+    }
+
+    // Medium threshold check
+    if (this.inputs.maxMedium >= 0 && mediumCount >= this.inputs.maxMedium) {
+      const excludedInfo = excludedTypes.length > 0 ? ` (${excludedTypes.join(', ')} excluded)` : '';
+      throw new Error(`Build failed: ${mediumCount} medium severity vulnerabilities found (threshold: ${this.inputs.maxMedium})${excludedInfo}`);
+    }
+
+    // Low threshold check
+    if (this.inputs.maxLow >= 0 && lowCount >= this.inputs.maxLow) {
+      const excludedInfo = excludedTypes.length > 0 ? ` (${excludedTypes.join(', ')} excluded)` : '';
+      throw new Error(`Build failed: ${lowCount} low severity vulnerabilities found (threshold: ${this.inputs.maxLow})${excludedInfo}`);
+    }
+
+    // Total violations check (existing logic preserved)
     if (this.inputs.maxViolations > 0 && violationCount > this.inputs.maxViolations) {
-      throw new Error(`Build failed: ${violationCount} violations exceed maximum allowed (${this.inputs.maxViolations})`);
+      const excludedInfo = excludedTypes.length > 0 ? ` (${excludedTypes.join(', ')} excluded)` : '';
+      throw new Error(`Build failed: ${violationCount} violations exceed maximum allowed (${this.inputs.maxViolations})${excludedInfo}`);
     }
 
     // Log success conditions
-    if (criticalCount === 0) {
+    const excludedInfo = excludedTypes.length > 0 ? ` (${excludedTypes.join(', ')} excluded)` : '';
+    
+    if (this.inputs.maxCritical >= 0) {
+      this.logger.info(`✅ Critical threshold check passed (${criticalCount}/${this.inputs.maxCritical})${excludedInfo}`);
+    } else if (criticalCount === 0) {
       this.logger.info('✅ No critical vulnerabilities found');
     }
 
-    if (highCount === 0 || !this.inputs.failOnHigh) {
-      this.logger.info(`✅ High severity check passed (${highCount} found, fail-on-high: ${this.inputs.failOnHigh})`);
+    if (this.inputs.maxHigh >= 0) {
+      this.logger.info(`✅ High threshold check passed (${highCount}/${this.inputs.maxHigh})${excludedInfo}`);
+    } else if (highCount === 0) {
+      this.logger.info('✅ No high severity vulnerabilities found');
+    }
+
+    if (this.inputs.maxMedium >= 0) {
+      this.logger.info(`✅ Medium threshold check passed (${mediumCount}/${this.inputs.maxMedium})${excludedInfo}`);
+    }
+
+    if (this.inputs.maxLow >= 0) {
+      this.logger.info(`✅ Low threshold check passed (${lowCount}/${this.inputs.maxLow})${excludedInfo}`);
     }
 
     if (this.inputs.maxViolations > 0) {
-      this.logger.info(`✅ Violation count check passed (${violationCount}/${this.inputs.maxViolations})`);
+      this.logger.info(`✅ Violation count check passed (${violationCount}/${this.inputs.maxViolations})${excludedInfo}`);
     }
   }
 }

@@ -34,6 +34,21 @@ interface ScanResult {
   scanUrl?: string;
   completedAt?: Date;
   typeBreakdown?: Record<string, number>;
+  // SCA violation counts by severity (for exclusion from threshold checks)
+  scaCriticalCount?: number;
+  scaHighCount?: number;
+  scaMediumCount?: number;
+  scaLowCount?: number;
+  // Secrets violation counts by severity (for exclusion from threshold checks)
+  secretsCriticalCount?: number;
+  secretsHighCount?: number;
+  secretsMediumCount?: number;
+  secretsLowCount?: number;
+  // Infrastructure (IaC) violation counts by severity (for exclusion from threshold checks)
+  iacCriticalCount?: number;
+  iacHighCount?: number;
+  iacMediumCount?: number;
+  iacLowCount?: number;
 }
 
 interface ScanOptions {
@@ -136,7 +151,6 @@ export class CodeThreatApiClient {
         throw new Error(
           `Repository not found: ${repositoryUrl}\n` +
           `Please import this repository through the CodeThreat web interface first.\n` +
-          `The backend now supports advanced URL matching for Azure DevOps repositories.\n` +
           `Error: ${errorMessage}`
         );
       }
@@ -182,7 +196,8 @@ export class CodeThreatApiClient {
       };
 
       // If scan completed but no results in response, get actual results
-      if (result.synchronous && (!result.results || result.results.total === 0)) {
+      // Also always fetch detailed results to get SCA breakdown by severity
+      if (result.synchronous) {
         try {
           const detailedResults = await this.cliClient.exportScanResults({
             scanId: result.scan.id,
@@ -193,22 +208,81 @@ export class CodeThreatApiClient {
           // Update scan result with actual violation counts
           if (detailedResults.results && typeof detailedResults.results === 'object') {
             const results = detailedResults.results as any;
-            if (results.summary) {
+            
+            // Always calculate violation counts from violations array
+            if (results.violations && Array.isArray(results.violations)) {
+              const typeBreakdown: Record<string, number> = {};
+              let criticalCount = 0, highCount = 0, mediumCount = 0, lowCount = 0;
+              let scaCritical = 0, scaHigh = 0, scaMedium = 0, scaLow = 0;
+              let secretsCritical = 0, secretsHigh = 0, secretsMedium = 0, secretsLow = 0;
+              let iacCritical = 0, iacHigh = 0, iacMedium = 0, iacLow = 0;
+              
+              results.violations.forEach((violation: any) => {
+                const type = violation.type || 'UNKNOWN';
+                typeBreakdown[type] = (typeBreakdown[type] || 0) + 1;
+                
+                const severity = violation.severity?.toUpperCase() || '';
+                
+                // Count all violations by severity
+                switch (severity) {
+                  case 'CRITICAL': criticalCount++; break;
+                  case 'HIGH': highCount++; break;
+                  case 'MEDIUM': mediumCount++; break;
+                  case 'LOW': lowCount++; break;
+                }
+                
+                // Count violations by type and severity for exclusion logic
+                if (type === 'SCA') {
+                  switch (severity) {
+                    case 'CRITICAL': scaCritical++; break;
+                    case 'HIGH': scaHigh++; break;
+                    case 'MEDIUM': scaMedium++; break;
+                    case 'LOW': scaLow++; break;
+                  }
+                } else if (type === 'SECRET' || type === 'SECRETS') {
+                  switch (severity) {
+                    case 'CRITICAL': secretsCritical++; break;
+                    case 'HIGH': secretsHigh++; break;
+                    case 'MEDIUM': secretsMedium++; break;
+                    case 'LOW': secretsLow++; break;
+                  }
+                } else if (type === 'IAC') {
+                  switch (severity) {
+                    case 'CRITICAL': iacCritical++; break;
+                    case 'HIGH': iacHigh++; break;
+                    case 'MEDIUM': iacMedium++; break;
+                    case 'LOW': iacLow++; break;
+                  }
+                }
+              });
+              
+              // Always use calculated counts from violations array
+              scanResult.violationCount = criticalCount + highCount + mediumCount + lowCount;
+              scanResult.criticalCount = criticalCount;
+              scanResult.highCount = highCount;
+              scanResult.mediumCount = mediumCount;
+              scanResult.lowCount = lowCount;
+              
+              scanResult.typeBreakdown = typeBreakdown;
+              scanResult.scaCriticalCount = scaCritical;
+              scanResult.scaHighCount = scaHigh;
+              scanResult.scaMediumCount = scaMedium;
+              scanResult.scaLowCount = scaLow;
+              scanResult.secretsCriticalCount = secretsCritical;
+              scanResult.secretsHighCount = secretsHigh;
+              scanResult.secretsMediumCount = secretsMedium;
+              scanResult.secretsLowCount = secretsLow;
+              scanResult.iacCriticalCount = iacCritical;
+              scanResult.iacHighCount = iacHigh;
+              scanResult.iacMediumCount = iacMedium;
+              scanResult.iacLowCount = iacLow;
+            } else if (results.summary) {
+              // Fallback: use summary only if violations array is not available
               scanResult.violationCount = results.summary.total || 0;
               scanResult.criticalCount = results.summary.critical || 0;
               scanResult.highCount = results.summary.high || 0;
               scanResult.mediumCount = results.summary.medium || 0;
               scanResult.lowCount = results.summary.low || 0;
-              
-              // Build violation type breakdown
-              if (results.violations && Array.isArray(results.violations)) {
-                const typeBreakdown: Record<string, number> = {};
-                results.violations.forEach((violation: any) => {
-                  const type = violation.type || 'UNKNOWN';
-                  typeBreakdown[type] = (typeBreakdown[type] || 0) + 1;
-                });
-                scanResult.typeBreakdown = typeBreakdown;
-              }
             }
           }
         } catch (error) {

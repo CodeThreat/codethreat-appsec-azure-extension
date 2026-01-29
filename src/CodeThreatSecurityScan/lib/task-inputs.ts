@@ -19,9 +19,16 @@ export interface TaskInputs {
   // Output Configuration
   outputFormat: string;
   outputFile: string;
-  failOnCritical: boolean;
-  failOnHigh: boolean;
   maxViolations: number;
+
+  // Failure Thresholds
+  maxCritical: number;   // -1 = disabled
+  maxHigh: number;       // -1 = disabled
+  maxMedium: number;     // -1 = disabled
+  maxLow: number;        // -1 = disabled
+  enableScaForFailCondition: boolean; // Include SCA in threshold checks
+  enableSecretsForFailCondition: boolean; // Include Secrets in threshold checks
+  enableInfrastructureForFailCondition: boolean; // Include Infrastructure (IaC) in threshold checks
 
   // Advanced Options
   skipImport: boolean;
@@ -86,14 +93,30 @@ export class TaskInputs {
     // Output configuration
     const outputFormat = tl.getInput('outputFormat', false) || 'json';
     const outputFile = tl.getInput('outputFile', false) || 'codethreat-results.json';
-    const failOnCritical = tl.getBoolInput('failOnCritical', false) ?? true;
-    const failOnHigh = tl.getBoolInput('failOnHigh', false) ?? false;
     
     const maxViolationsInput = tl.getInput('maxViolations', false) || '0';
     const maxViolations = parseInt(maxViolationsInput, 10);
     if (isNaN(maxViolations) || maxViolations < 0) {
       throw new Error('Maximum violations must be a non-negative number');
     }
+
+    // Failure thresholds (-1 = disabled, 0-999999 = threshold value)
+    const parseThreshold = (inputName: string, defaultValue: string): number => {
+      const input = tl.getInput(inputName, false) || defaultValue;
+      const value = parseInt(input, 10);
+      if (isNaN(value) || value < -1 || value > 999999) {
+        throw new Error(`${inputName} must be a number between -1 and 999999 (-1 = disabled)`);
+      }
+      return value;
+    };
+
+    const maxCritical = parseThreshold('maxCritical', '-1');
+    const maxHigh = parseThreshold('maxHigh', '-1');
+    const maxMedium = parseThreshold('maxMedium', '-1');
+    const maxLow = parseThreshold('maxLow', '-1');
+    const enableScaForFailCondition = tl.getBoolInput('enableScaForFailCondition', false) ?? true;
+    const enableSecretsForFailCondition = tl.getBoolInput('enableSecretsForFailCondition', false) ?? true;
+    const enableInfrastructureForFailCondition = tl.getBoolInput('enableInfrastructureForFailCondition', false) ?? true;
 
     // Advanced options
     const skipImport = tl.getBoolInput('skipImport', false) ?? false;
@@ -112,9 +135,14 @@ export class TaskInputs {
       pollInterval,
       outputFormat,
       outputFile,
-      failOnCritical,
-      failOnHigh,
       maxViolations,
+      maxCritical,
+      maxHigh,
+      maxMedium,
+      maxLow,
+      enableScaForFailCondition,
+      enableSecretsForFailCondition,
+      enableInfrastructureForFailCondition,
       skipImport,
       cliVersion,
       verbose
