@@ -26,7 +26,7 @@
   "author": "CodeThreat",
   "license": "MIT",
   "dependencies": {
-    "@codethreat/appsec-cli": "^1.12.0",
+    "@codethreat/appsec-cli": "^1.13.0",
     "azure-pipelines-task-lib": "^5.2.1"
   },
   "devDependencies": {
