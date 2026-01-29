@@ -31,6 +31,11 @@
       "isExpanded": false
     },
     {
+      "name": "failureThresholds",
+      "displayName": "Failure Thresholds",
+      "isExpanded": false
+    },
+    {
       "name": "advanced",
       "displayName": "Advanced Options",
       "isExpanded": false
@@ -131,24 +136,6 @@
       "helpMarkDown": "Output file path for scan results"
     },
     {
-      "name": "failOnCritical",
-      "type": "boolean",
-      "label": "Fail on Critical Vulnerabilities",
-      "defaultValue": "true",
-      "required": false,
-      "groupName": "outputConfig",
-      "helpMarkDown": "Fail the build if critical vulnerabilities are found"
-    },
-    {
-      "name": "failOnHigh",
-      "type": "boolean",
-      "label": "Fail on High Severity Vulnerabilities",
-      "defaultValue": "false",
-      "required": false,
-      "groupName": "outputConfig",
-      "helpMarkDown": "Fail the build if high severity vulnerabilities are found"
-    },
-    {
       "name": "maxViolations",
       "type": "string",
       "label": "Maximum Violations",
@@ -156,6 +143,69 @@
       "required": false,
       "groupName": "outputConfig",
       "helpMarkDown": "Maximum number of violations before failing (0 = no limit)"
+    },
+    {
+      "name": "maxCritical",
+      "type": "string",
+      "label": "Max Critical Vulnerabilities",
+      "defaultValue": "-1",
+      "required": false,
+      "groupName": "failureThresholds",
+      "helpMarkDown": "Pipeline fails if critical count >= this value. -1 = disabled (no limit)"
+    },
+    {
+      "name": "maxHigh",
+      "type": "string",
+      "label": "Max High Severity Vulnerabilities",
+      "defaultValue": "-1",
+      "required": false,
+      "groupName": "failureThresholds",
+      "helpMarkDown": "Pipeline fails if high count >= this value. -1 = disabled (no limit)"
+    },
+    {
+      "name": "maxMedium",
+      "type": "string",
+      "label": "Max Medium Severity Vulnerabilities",
+      "defaultValue": "-1",
+      "required": false,
+      "groupName": "failureThresholds",
+      "helpMarkDown": "Pipeline fails if medium count >= this value. -1 = disabled (no limit)"
+    },
+    {
+      "name": "maxLow",
+      "type": "string",
+      "label": "Max Low Severity Vulnerabilities",
+      "defaultValue": "-1",
+      "required": false,
+      "groupName": "failureThresholds",
+      "helpMarkDown": "Pipeline fails if low count >= this value. -1 = disabled (no limit)"
+    },
+    {
+      "name": "enableScaForFailCondition",
+      "type": "boolean",
+      "label": "Include SCA in Failure Conditions",
+      "defaultValue": "true",
+      "required": false,
+      "groupName": "failureThresholds",
+      "helpMarkDown": "If unchecked, SCA (dependency) vulnerabilities will be excluded from threshold checks. Only Security (SAST) findings will be counted."
+    },
+    {
+      "name": "enableSecretsForFailCondition",
+      "type": "boolean",
+      "label": "Include Secrets in Failure Conditions",
+      "defaultValue": "true",
+      "required": false,
+      "groupName": "failureThresholds",
+      "helpMarkDown": "If unchecked, Secrets violations will be excluded from threshold checks."
+    },
+    {
+      "name": "enableInfrastructureForFailCondition",
+      "type": "boolean",
+      "label": "Include Infrastructure (IaC) in Failure Conditions",
+      "defaultValue": "true",
+      "required": false,
+      "groupName": "failureThresholds",
+      "helpMarkDown": "If unchecked, Infrastructure as Code (IaC) violations will be excluded from threshold checks."
     },
     {
       "name": "skipImport",
@@ -197,8 +247,10 @@
     "AuthenticationFailed": "Authentication failed. Please check your API key and server URL.",
     "RepositoryImportFailed": "Repository import failed. Please check repository URL and permissions.",
     "TimeoutExceeded": "Scan timeout exceeded. Consider increasing the timeout value.",
-    "CriticalVulnerabilities": "Build failed due to critical vulnerabilities found.",
-    "HighVulnerabilities": "Build failed due to high severity vulnerabilities found.",
+    "CriticalThresholdExceeded": "Build failed due to critical vulnerabilities threshold exceeded.",
+    "HighThresholdExceeded": "Build failed due to high severity vulnerabilities threshold exceeded.",
+    "MediumThresholdExceeded": "Build failed due to medium severity vulnerabilities threshold exceeded.",
+    "LowThresholdExceeded": "Build failed due to low severity vulnerabilities threshold exceeded.",
     "MaxViolationsExceeded": "Build failed due to maximum violations exceeded."
   }
 }
