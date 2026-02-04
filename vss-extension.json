@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "codethreat-security-scanner",
   "name": "CodeThreat Security Scanner",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "publisher": "CodeThreat",
   "description": "Static application security testing and dependency analysis for Azure DevOps pipelines with CodeThreat",
   "public": true,
@@ -47,9 +47,9 @@
       "type": "ms.vss-endpoint.service-endpoint-type",
       "targets": ["ms.vss-endpoint.endpoint-types"],
       "properties": {
-        "name": "codethreat-security-platform",
-        "displayName": "CodeThreat Security Platform",
-        "description": "Service connection for CodeThreat security scanning platform",
+        "name": "codethreat-security-service",
+        "displayName": "CodeThreat Security Service",
+        "description": "Service connection for CodeThreat security scanning service",
         "url": {
           "displayName": "Server URL",
           "helpText": "CodeThreat server URL (e.g., https://your-instance.codethreat.com)",

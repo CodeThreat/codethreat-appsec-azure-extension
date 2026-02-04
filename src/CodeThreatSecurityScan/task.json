@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/Microsoft/azure-pipelines-task-lib/master/tasks.schema.json",
-  "id": "8d6c8b7a-3b2f-4c9e-8f1a-2b3c4d5e6f70",
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
   "name": "CodeThreatSecurityScan",
   "friendlyName": "CodeThreat Security Scan",
   "description": "Run comprehensive security scanning with CodeThreat CLI including SAST, SCA, secrets detection, and AI-powered analysis",
@@ -10,7 +10,7 @@
     "version": {
         "Major": 1,
         "Minor": 0,
-        "Patch": 0
+        "Patch": 3
     },
   "instanceNameFormat": "CodeThreat Security Scan",
   "iconUrl": "task-icon.png",
@@ -44,7 +44,7 @@
   "inputs": [
     {
       "name": "connectedServiceName",
-      "type": "connectedService:codethreat-security-platform",
+      "type": "connectedService:codethreat-security-service",
       "label": "CodeThreat Service Connection",
       "defaultValue": "",
       "required": false,
