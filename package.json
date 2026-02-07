@@ -39,7 +39,7 @@
     "tfx-cli": "^0.15.0",
     "ts-jest": "^29.4.1",
     "typescript": "^5.0.0",
-    "webpack": "^5.0.0",
+    "webpack": "^5.105.0",
     "webpack-cli": "^5.0.0"
   },
   "engines": {
